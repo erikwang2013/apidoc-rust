@@ -3,6 +3,29 @@
 本项目记录所有值得注意的变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循语义化版本。
 
+## [2.2.1] - 2026-11-05
+
+### Security
+
+- 升级 `quick-xml` 0.37.5 → 0.41.0，修复 RUSTSEC-2026-0194 / 0195（XML 解析 DoS）；
+  适配 0.41 的 `GeneralRef` 实体事件与属性规范化 API，并补实体/数字引用回归测试。
+- `actix-web` 关闭默认特性（HTTP/2 与响应压缩），移除 `h2 0.3.27`
+  （RUSTSEC-2026-0258）和 `zstd` 依赖链（RUSTSEC-2026-0391/0398/0403/0410）；
+  actix 适配器默认仅提供 HTTP/1、无压缩。
+- `tokio` 1.53.1 → 1.53.3（RUSTSEC-2026-0386），`async-executor` 1.14.0 → 1.14.1
+  （取消 yanked）。
+- SSRF 守卫补充 NAT64（`64:ff9b::/96`、`64:ff9b:1::/48`）内嵌 IPv4 校验，防止
+  私网/云元数据地址经 NAT64 绕过。
+- 剩余 6 个 advisory 只存在于可选 `debug-xmpp`（hickory-proto）与 `debug-mqtt`
+  （rustls-webpki 0.102）路径，默认构建不含；原因与升级路径见 Cargo.toml 注释。
+
+### Changed
+
+- 文档 UI 与宠物 SVG 的字体栈改为开源字体（Noto Sans / DejaVu Sans / Liberation
+  Mono），移除 SFMono-Regular / Consolas / Menlo / Segoe UI 等商业系统字体名。
+- 移除未被引用的 `docs/coin` 图片；feature 组合下未使用的调试字段按 cfg 收敛。
+- workspace / crates 版本升至 2.2.1，Cargo.lock 同步更新。
+
 ## [2.2.0] - 2026-10-26
 
 ### Added

@@ -20,5 +20,5 @@ without prior written permission. A commercial license is required for commercia
 - 第三方素材仍遵循其原许可证；例如项目内明确标注的 Go Gopher（© Go Authors /
   Renee French, CC BY 4.0）等，不因本文件而改变其授权。
 - 代码部分仍遵循仓库根目录的 `LICENSE`（如有）；本文件仅覆盖视觉资产。
-- `emoji` 项目中字体文件内用于短码连字的 ASCII 字形派生自 DejaVu Sans，遵循
-  `font/LICENSE-DejaVu.txt`。
+- 本项目不打包任何字体文件；文档 UI 与宠物 SVG 只引用系统字体族
+  （Noto Sans、DejaVu Sans、Liberation Mono 与通用 monospace/sans-serif）。

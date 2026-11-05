@@ -8,7 +8,7 @@
 //! - 域名先解析，逐个 IP 校验，后续连接固定到已校验地址（防 DNS rebinding）。
 
 use crate::DebugConfig;
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
 pub struct CheckedTarget {
     pub url: reqwest::Url,
@@ -104,8 +104,30 @@ fn is_always_blocked(ip: IpAddr) -> bool {
             (s[0] == 0xfd00 && s[1] == 0x0ec2 && s[2..7].iter().all(|x| *x == 0) && s[7] == 0x0254)
                 // to_ipv4 同时覆盖 IPv4-mapped 与已废弃的 IPv4-compatible 形式
                 || v6.to_ipv4().is_some_and(|v4| is_always_blocked(IpAddr::V4(v4)))
+                // NAT64 可以内嵌任意 IPv4，包括元数据地址
+                || nat64_ipv4(v6).is_some_and(|v4| is_always_blocked(IpAddr::V4(v4)))
         }
     }
+}
+
+/// RFC 6052 well-known prefix 64:ff9b::/96 内嵌的 IPv4。
+fn nat64_ipv4(v6: Ipv6Addr) -> Option<Ipv4Addr> {
+    let s = v6.segments();
+    if s[0] != 0x0064 || s[1] != 0xff9b || s[2..6].iter().any(|x| *x != 0) {
+        return None;
+    }
+    Some(Ipv4Addr::new(
+        (s[6] >> 8) as u8,
+        s[6] as u8,
+        (s[7] >> 8) as u8,
+        s[7] as u8,
+    ))
+}
+
+/// RFC 8215 local-use prefix 64:ff9b:1::/48：内嵌格式由网络决定，整段拒绝。
+fn is_local_use_nat64(v6: Ipv6Addr) -> bool {
+    let s = v6.segments();
+    s[0] == 0x0064 && s[1] == 0xff9b && s[2] == 1
 }
 
 fn is_private(ip: IpAddr) -> bool {
@@ -122,6 +144,9 @@ fn is_private(ip: IpAddr) -> bool {
                 || (v6.segments()[0] & 0xfe00) == 0xfc00
                 // fe80::/10 link-local
                 || (v6.segments()[0] & 0xffc0) == 0xfe80
+                // NAT64 内嵌的 IPv4 可能指向私网
+                || is_local_use_nat64(v6)
+                || nat64_ipv4(v6).is_some_and(|v4| is_private_v4(v4))
         }
     }
 }
@@ -179,6 +204,18 @@ mod tests {
         for ip in ["169.254.169.254", "169.254.170.2", "100.100.100.200", "fd00:ec2::254", "::ffff:169.254.169.254"] {
             assert!(check_ip(&cfg(true, &[]), ip.parse().unwrap()).is_err(), "{ip} must stay blocked");
         }
+    }
+
+    #[test]
+    fn nat64_embedded_addresses_follow_v4_rules() {
+        for ip in ["64:ff9b::7f00:1", "64:ff9b::a00:1", "64:ff9b:1::1"] {
+            assert!(check_ip(&cfg(false, &[]), ip.parse().unwrap()).is_err(), "{ip} must be denied");
+        }
+        assert!(check_ip(&cfg(false, &[]), "64:ff9b::808:808".parse().unwrap()).is_ok());
+        assert!(
+            check_ip(&cfg(true, &[]), "64:ff9b::a9fe:a9fe".parse().unwrap()).is_err(),
+            "NAT64-embedded metadata must stay blocked"
+        );
     }
 
     #[test]

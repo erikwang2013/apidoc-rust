@@ -5,7 +5,7 @@
 //! references), nesting and node counts are capped.
 
 use quick_xml::events::Event;
-use quick_xml::Reader;
+use quick_xml::{Reader, XmlVersion};
 
 const MAX_DEPTH: usize = 256;
 const MAX_NODES: usize = 200_000;
@@ -145,9 +145,44 @@ pub fn load(xml: &str) -> Result<XmlDoc, XmlError> {
                 }
             }
             Event::Text(ref text) => {
-                let value = text
-                    .unescape()
+                let decoded = text
+                    .decode()
+                    .map_err(|_| xml_error(xml, position, "invalid text encoding".to_string()))?;
+                let value = quick_xml::escape::unescape(&decoded)
                     .map_err(|_| xml_error(xml, position, "undefined entity".to_string()))?;
+                if let Some(parent) = stack.last_mut() {
+                    parent.text.push_str(&value);
+                } else if !value.trim().is_empty() {
+                    return Err(xml_error(
+                        xml,
+                        position,
+                        "content outside the root element".to_string(),
+                    ));
+                }
+            }
+            // quick-xml >= 0.38 emits entity/char references as their own event;
+            // resolve them here or `&amp;` / `&#65;` would be dropped from text.
+            Event::GeneralRef(ref r) => {
+                let value = match r.resolve_char_ref() {
+                    Ok(Some(ch)) => ch.to_string(),
+                    Ok(None) => {
+                        let name = r.decode().map_err(|_| {
+                            xml_error(xml, position, "invalid entity reference".to_string())
+                        })?;
+                        quick_xml::escape::resolve_predefined_entity(&name)
+                            .map(str::to_string)
+                            .ok_or_else(|| {
+                                xml_error(xml, position, "undefined entity".to_string())
+                            })?
+                    }
+                    Err(_) => {
+                        return Err(xml_error(
+                            xml,
+                            position,
+                            "invalid character reference".to_string(),
+                        ))
+                    }
+                };
                 if let Some(parent) = stack.last_mut() {
                     parent.text.push_str(&value);
                 } else if !value.trim().is_empty() {
@@ -203,7 +238,7 @@ fn element(
         let attr = attr.map_err(|err| xml_error(xml, position, err.to_string()))?;
         let key = String::from_utf8_lossy(attr.key.as_ref()).into_owned();
         let value = attr
-            .unescape_value()
+            .normalized_value(XmlVersion::Explicit1_0)
             .map_err(|_| xml_error(xml, position, "undefined entity".to_string()))?;
         attrs.push((key, value.into_owned()));
     }
@@ -240,4 +275,21 @@ fn floor_char_boundary(text: &str, mut index: usize) -> usize {
         index -= 1;
     }
     index
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn predefined_and_numeric_entities_are_resolved() {
+        let doc = load("<r>a&amp;b&#65;&#x42;<c>&lt;x&gt;</c></r>").unwrap();
+        assert_eq!(doc.root.text, "a&bAB");
+        assert_eq!(doc.root.first("c").unwrap().text, "<x>");
+    }
+
+    #[test]
+    fn unknown_entity_is_rejected() {
+        assert!(load("<r>&nope;</r>").is_err());
+    }
 }

@@ -68,7 +68,7 @@ Der Umsetzungsansatz von apidoc-rust:
 
 - **Export in vier Formaten** (`crates/apidoc/src/export/`): markdown / typescript / swagger (OpenAPI 3.0.0) / AsyncAPI 2.6 (P6); das Kern-Crate stellt `export::markdown::render` / `export::typescript::render` / `export::swagger::render` / `export::asyncapi::render` bereit
 - **Export-Route**: der Adapter erhält `GET /apidoc/export?format=md|ts|swagger|asyncapi` — unbekannte Formate liefern 400; Content-Type jeweils `text/markdown` / `application/typescript` / `application/json`
-- **markdown**: gruppiertes Verzeichnis + Parametertabellen + Antwortblöcke; **typescript**: erzeugt `{Name}Params` / `{Name}Result`-Typen im Namensraum je group, nicht gruppierte Schnittstellen landen in `defaultGroup` (`default` ist ein TS-Schlüsselwort); **swagger**: `info.version` bevorzugt `ApidocConfig.version` und fällt auf die Cargo-Paketversion zurück (aktuell 2.2.0)
+- **markdown**: gruppiertes Verzeichnis + Parametertabellen + Antwortblöcke; **typescript**: erzeugt `{Name}Params` / `{Name}Result`-Typen im Namensraum je group, nicht gruppierte Schnittstellen landen in `defaultGroup` (`default` ist ein TS-Schlüsselwort); **swagger**: `info.version` bevorzugt `ApidocConfig.version` und fällt auf die Cargo-Paketversion zurück (aktuell 2.2.1)
 - **actix-web-Adapter** (`crates/apidoc/src/actix.rs`): funktional 1:1 zum axum-Adapter — `apidoc_routes(ApidocConfig) -> Scope` bindet /apidoc, /apidoc/api.json, /apidoc/mock, /apidoc/export ein, `cors_layer(CorsConfig)` erlaubt Cross-Origin
 - **UI gemeinsam genutzt**: Die Dokumentations-UI (`src/ui.html`) wurde in das Kern-Crate verlagert und als `pub const UI_HTML` exportiert; beide Adapter verweisen auf dieselbe Kopie (sicher fürs Veröffentlichen)
 
@@ -143,7 +143,7 @@ Außer `websocket` sind Streaming-Executoren noch nicht an Relay-Sitzungen angeb
 ```
 apidoc-rust/
 ├── Cargo.toml                 # Workspace-Konfiguration (resolver 2)
-├── VERSION                    # Projektversion (v2.2.0)
+├── VERSION                    # Projektversion (v2.2.1)
 ├── crates/
 │   ├── apidoc/                # Laufzeitkern (frameworkunabhängig)
 │   │   ├── src/lib.rs         # Datenmodell + DocRegistry-Aggregation + api.json + UI_HTML + UiMode
@@ -304,7 +304,7 @@ GET /apidoc/export?format=asyncapi  # AsyncAPI 2.6 event/streaming spec (applica
 
 - **markdown**: geeignet zum Einfügen in Projekt-Wiki / Release-Notizen, Ausgabe eines Verzeichnisses nach Gruppen, jede Schnittstelle mit Parametertabelle und Antwortblock;
 - **typescript**: das Frontend kann es direkt als Typdefinitionen einfügen; nicht gruppierte Schnittstellen landen im Namensraum `defaultGroup` (`default` ist ein TS-Schlüsselwort und kann kein Bezeichner sein);
-- **swagger**: `info.version` stammt aus `ApidocConfig.version` (der dokumentierten API-Version), ersatzweise aus der apidoc-rust-Paketversion (aktuell 2.2.0); Pfadparameter stammen aus dem URL-Template, die Spezifikation ist daher direkt in Swagger UI oder Code-Generatoren importierbar.
+- **swagger**: `info.version` stammt aus `ApidocConfig.version` (der dokumentierten API-Version), ersatzweise aus der apidoc-rust-Paketversion (aktuell 2.2.1); Pfadparameter stammen aus dem URL-Template, die Spezifikation ist daher direkt in Swagger UI oder Code-Generatoren importierbar.
 - **asyncapi**: Kanäle/Operationen/Nachrichten für WebSocket-, SSE-, MQTT-, Kafka-, STOMP- und andere Event-Endpunkte (AsyncAPI 2.6).
 
 ### 7. actix-web-Adapter

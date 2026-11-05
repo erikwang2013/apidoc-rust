@@ -1,6 +1,7 @@
 //! UIC-1 debug bridge. Unary requests go to `debug::execute`; stream sessions
 //! reuse `debug::stream_dispatch` directly (no loopback WebSocket).
 
+#[cfg(feature = "debug-http")]
 use std::collections::BTreeMap;
 
 #[cfg(feature = "debug-session")]
@@ -8,7 +9,9 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 #[cfg(feature = "debug-session")]
 use base64::Engine;
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::json;
+#[cfg(any(feature = "debug-http", feature = "debug-session"))]
+use serde_json::Value;
 
 use crate::route_core::{Core, R};
 #[cfg(feature = "debug-http")]
@@ -20,12 +23,17 @@ use super::{body_json, endpoint_app_key, error, find_endpoint, ok};
 /// （`protocol_opts["target"]` 或 `ep.url`），客户端不可改 host/port。
 #[derive(Deserialize, Default)]
 struct UiDebugInput {
+    #[cfg(feature = "debug-http")]
     headers: Option<BTreeMap<String, String>>,
+    #[cfg(feature = "debug-http")]
     #[serde(default)]
     query: Option<BTreeMap<String, String>>,
+    #[cfg(feature = "debug-http")]
     fields: Option<BTreeMap<String, Value>>,
     payload: Option<String>,
+    #[cfg(feature = "debug-http")]
     encoding: Option<String>,
+    #[cfg(feature = "debug-http")]
     timeout: Option<u64>,
 }
 
@@ -43,6 +51,7 @@ struct UiDebugBody {
 
 #[derive(Deserialize)]
 struct SessionBody {
+    #[cfg(feature = "debug-session")]
     #[serde(rename = "sessionId", default)]
     session_id: String,
     #[serde(rename = "appKey", default)]
@@ -79,6 +88,7 @@ fn check_scope(
     Ok(())
 }
 
+#[cfg(any(feature = "debug-http", feature = "debug-session"))]
 fn normalize_encoding(value: &str) -> &'static str {
     match value {
         "base64" => "base64",

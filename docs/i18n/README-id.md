@@ -68,7 +68,7 @@ Pendekatan implementasi apidoc-rust:
 
 - **Ekspor empat format** (`crates/apidoc/src/export/`): markdown / typescript / swagger (OpenAPI 3.0.0) / AsyncAPI 2.6 (P6); crate inti menyediakan `export::markdown::render` / `export::typescript::render` / `export::swagger::render` / `export::asyncapi::render`
 - **Rute ekspor**: adaptor menambahkan `GET /apidoc/export?format=md|ts|swagger|asyncapi`, format tidak dikenal → 400; Content-Type: `text/markdown` / `application/typescript` / `application/json`
-- **markdown**: indeks per grup + tabel parameter + blok respons; **typescript**: menghasilkan tipe `{Name}Params` / `{Name}Result` per namespace grup, antarmuka tanpa grup masuk ke `defaultGroup` (`default` kata kunci cadangan TS); **swagger**: `info.version` mengutamakan `ApidocConfig.version` dan fallback ke versi paket Cargo (saat ini 2.2.0)
+- **markdown**: indeks per grup + tabel parameter + blok respons; **typescript**: menghasilkan tipe `{Name}Params` / `{Name}Result` per namespace grup, antarmuka tanpa grup masuk ke `defaultGroup` (`default` kata kunci cadangan TS); **swagger**: `info.version` mengutamakan `ApidocConfig.version` dan fallback ke versi paket Cargo (saat ini 2.2.1)
 - **Adaptor actix-web** (`crates/apidoc/src/actix.rs`): fungsionalitas 1:1 dengan adaptor axum — `apidoc_routes(ApidocConfig) -> Scope` memasang /apidoc, /apidoc/api.json, /apidoc/mock, /apidoc/export, `cors_layer(CorsConfig)` mengizinkan lintas-domain
 - **Berbagi UI**: UI dokumentasi (`src/ui.html`) dipindahkan ke atas ke crate inti, diekspor sebagai `pub const UI_HTML`, kedua adaptor merujuk salinan yang sama (aman saat packaging rilis)
 
@@ -143,7 +143,7 @@ Selain `websocket`, eksekutor streaming belum terhubung ke sesi relay; Kafka / A
 ```
 apidoc-rust/
 ├── Cargo.toml                 # konfigurasi workspace (resolver 2)
-├── VERSION                    # versi proyek (v2.2.0)
+├── VERSION                    # versi proyek (v2.2.1)
 ├── crates/
 │   ├── apidoc/                # inti runtime (agnostik framework)
 │   │   ├── src/lib.rs         # model data + agregasi DocRegistry + api.json + UI_HTML + UiMode
@@ -304,7 +304,7 @@ GET /apidoc/export?format=asyncapi  # AsyncAPI 2.6 event/streaming spec (applica
 
 - **markdown**: cocok ditempel ke Wiki proyek / catatan rilis, mengeluarkan direktori per grup, setiap antarmuka dengan tabel parameter dan blok respons;
 - **typescript**: frontend bisa langsung ditempel sebagai definisi tipe; antarmuka tanpa group masuk ke namespace `defaultGroup` (`default` kata cadangan TS, tidak bisa dijadikan pengenal);
-- **swagger**: `info.version` diambil dari `ApidocConfig.version` (versi API yang didokumentasikan); jika tidak diisi, memakai versi paket apidoc-rust (saat ini 2.2.0); parameter path diambil dari template URL, sehingga spesifikasinya bisa langsung diimpor ke Swagger UI atau generator kode.
+- **swagger**: `info.version` diambil dari `ApidocConfig.version` (versi API yang didokumentasikan); jika tidak diisi, memakai versi paket apidoc-rust (saat ini 2.2.1); parameter path diambil dari template URL, sehingga spesifikasinya bisa langsung diimpor ke Swagger UI atau generator kode.
 - **asyncapi**: channel/operation/message untuk endpoint event seperti WebSocket, SSE, MQTT, Kafka, STOMP (AsyncAPI 2.6).
 
 ### 7. Adaptor actix-web

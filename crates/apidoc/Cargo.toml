@@ -58,15 +58,16 @@ base64 = "0.22"
 getrandom = "0.2"
 # M5 导出（swagger::render 返回 Value）需要；原 dev-dependency 提升为正式依赖
 serde_json = "1"
-# 协议定义 XML 解析：0.42 要 Rust 1.86，锁在 workspace MSRV 1.82 内
-quick-xml = { version = "0.37", default-features = false }
-apidoc-macros = { path = "../apidoc-macros", version = "2.2.0" }
+# 协议定义 XML 解析：0.41 修 RUSTSEC-2026-0194/0195 且仍兼容 MSRV 1.82；0.42 要 Rust 1.86
+quick-xml = { version = "0.41", default-features = false }
+apidoc-macros = { path = "../apidoc-macros", version = "2.2.1" }
 # 以下 optional：默认构建不拉任何框架/faker 依赖
 fake = { version = "3", features = ["chrono", "uuid"], optional = true }
 bytes = { version = "1", optional = true }
 axum = { version = "0.8", optional = true }
 tower-http = { version = "0.7", features = ["cors"], optional = true }
-actix-web = { version = "4", features = ["macros"], optional = true }
+# 关默认特性：默认的 http2/压缩会拉入带漏洞的 h2 0.3 与 zstd 0.13（见 RUSTSEC-2026-0258/0391）
+actix-web = { version = "4", default-features = false, features = ["macros"], optional = true }
 actix-cors = { version = "0.7", optional = true }
 # 服务端调试执行器（feature "debug-http"）：纯 rustls，不拉 OpenSSL
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2"], optional = true }
@@ -83,9 +84,14 @@ prost-reflect = { version = "0.14", features = ["serde"], optional = true }
 tonic-reflection = { version = "0.12", optional = true }
 tokio-stream = { version = "0.1", features = ["net", "sync"], optional = true }
 # P3 消息中间件（纯 Rust；lapin 2.5+/rskafka 0.6 要 Rust 1.85，锁在 MSRV 内）
+# 注意：0.25.1 是当前最新版，仍直接依赖 rustls-webpki 0.102（RUSTSEC-2026-0049/0098/0099/0104/0382）。
+# 它的证书校验实际由 tokio-rustls 0.26 → rustls 0.23 → webpki 0.103.16 完成，0.102 只用于 Error 类型；
+# 升级路径要等 rumqttc 换掉该依赖。debug-mqtt 非默认 feature。
 rumqttc = { version = "0.25", default-features = false, features = ["use-rustls"], optional = true }
 lapin = { version = "=2.3.2", default-features = false, features = ["rustls"], optional = true }
 rskafka = { version = "0.5", default-features = false, features = ["compression-gzip"], optional = true }
+# 注意：tokio-xmpp 4 的 hickory-resolver 0.24 带 RUSTSEC-2026-0119（DNS 编码 O(n²) DoS，
+# 只影响 debug-xmpp 的 SRV 解析路径）；修复版 hickory 0.26 要等 tokio-xmpp 6 的 API 迁移。
 tokio-xmpp = { version = "4.0", optional = true }
 # P4 IoT/工业
 coap-lite = { version = "0.13", optional = true }

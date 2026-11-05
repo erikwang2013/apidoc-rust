@@ -68,7 +68,7 @@ Apidoc مكتبة إضافات (plugin) بلغة Rust تولّد وثائق وا
 
 - **التصدير بأربع صيغ** (`crates/apidoc/src/export/`): markdown / typescript / swagger (OpenAPI 3.0.0) / AsyncAPI 2.6 (P6)؛ وتوفّر النواة `export::markdown::render` / `export::typescript::render` / `export::swagger::render` / `export::asyncapi::render`
 - **مسار التصدير**: يضيف المحول `GET /apidoc/export?format=md|ts|swagger|asyncapi`، والصيغة غير المعروفة تعيد 400؛ وContent-Type على التوالي `text/markdown` / `application/typescript` / `application/json`
-- **markdown**: فهرس مجمّع + جداول معاملات + كتل استجابة؛ **typescript**: توليد أنواع `{Name}Params` / `{Name}Result` ضمن نطاق group، والواجهات غير المجمّعة تقع في `defaultGroup` (`default` كلمة محجوزة في TS)؛ **swagger**: يفضّل `info.version` قيمة `ApidocConfig.version` ويرجع إلى إصدار حزمة Cargo (حاليًا 2.2.0)
+- **markdown**: فهرس مجمّع + جداول معاملات + كتل استجابة؛ **typescript**: توليد أنواع `{Name}Params` / `{Name}Result` ضمن نطاق group، والواجهات غير المجمّعة تقع في `defaultGroup` (`default` كلمة محجوزة في TS)؛ **swagger**: يفضّل `info.version` قيمة `ApidocConfig.version` ويرجع إلى إصدار حزمة Cargo (حاليًا 2.2.1)
 - **محول actix-web** (`crates/apidoc/src/actix.rs`): وظائف متطابقة 1:1 مع محول axum — `apidoc_routes(ApidocConfig) -> Scope` يركّب /apidoc و/apidoc/api.json و/apidoc/mock و/apidoc/export، و`cors_layer(CorsConfig)` يسمح بالطلبات عبر النطاقات
 - **مشاركة الواجهة**: واجهة الوثائق (`src/ui.html`) نُقلت للأعلى إلى النواة، وتُصدَّر باسم `pub const UI_HTML`، والمحولان يشيران إلى النسخة نفسها (آمن عند نشر الحزمة)
 
@@ -143,7 +143,7 @@ Apidoc مكتبة إضافات (plugin) بلغة Rust تولّد وثائق وا
 ```
 apidoc-rust/
 ├── Cargo.toml                 # إعداد workspace (resolver 2)
-├── VERSION                    # إصدار المشروع (v2.2.0)
+├── VERSION                    # إصدار المشروع (v2.2.1)
 ├── crates/
 │   ├── apidoc/                # نواة التشغيل (مستقلة عن إطار العمل)
 │   │   ├── src/lib.rs         # نموذج البيانات + تجميع DocRegistry + api.json + UI_HTML + UiMode
@@ -304,7 +304,7 @@ GET /apidoc/export?format=asyncapi  # AsyncAPI 2.6 event/streaming spec (applica
 
 - **markdown**: مناسب للصقه في Wiki المشروع / ملاحظات الإصدار، يخرج فهرسًا مجمّعًا حسب المجموعة، وكل واجهة مع جدول معاملات وكتلة استجابة؛
 - **typescript**: الواجهة الأمامية يمكنها لصقه مباشرة كتعريفات أنواع؛ الواجهات غير المجمّعة تقع في نطاق `defaultGroup` (`default` كلمة محجوزة في TS، لا يمكن استخدامها كمعرّف)؛
-- **swagger**: `info.version` مأخوذ من `ApidocConfig.version` (إصدار الـ API الموثَّق)، وإذا لم يُعيَّن يرجع إلى إصدار حزمة apidoc-rust (حاليًا 2.2.0)؛ ومعاملات المسار مأخوذة من قالب URL، فيُستورد الملف مباشرة إلى Swagger UI أو مولّدات الكود.
+- **swagger**: `info.version` مأخوذ من `ApidocConfig.version` (إصدار الـ API الموثَّق)، وإذا لم يُعيَّن يرجع إلى إصدار حزمة apidoc-rust (حاليًا 2.2.1)؛ ومعاملات المسار مأخوذة من قالب URL، فيُستورد الملف مباشرة إلى Swagger UI أو مولّدات الكود.
 - **asyncapi**: قنوات/عمليات/رسائل لنقاط نهاية الأحداث مثل WebSocket وSSE وMQTT وKafka وSTOMP (AsyncAPI 2.6).
 
 ### 7. محول actix-web

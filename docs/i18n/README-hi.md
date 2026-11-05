@@ -68,7 +68,7 @@ apidoc-rust का कार्यान्वयन दृष्टिकोण
 
 - **चार फ़ॉर्मैट में निर्यात** (`crates/apidoc/src/export/`): markdown / typescript / swagger (OpenAPI 3.0.0) / AsyncAPI 2.6 (P6); कोर क्रेट `export::markdown::render` / `export::typescript::render` / `export::swagger::render` / `export::asyncapi::render` प्रदान करता है
 - **निर्यात रूट**: एडाप्टर `GET /apidoc/export?format=md|ts|swagger|asyncapi` जोड़ते हैं, अज्ञात फ़ॉर्मैट → 400; Content-Type क्रमशः `text/markdown` / `application/typescript` / `application/json`
-- **markdown**: समूह-वार सूची + पैरामीटर तालिका + प्रतिक्रिया ब्लॉक; **typescript**: group namespace में `{Name}Params` / `{Name}Result` टाइप बनाता है, बिना समूह वाले इंटरफ़ेस `defaultGroup` में जाते हैं (`default` TS में आरक्षित शब्द); **swagger**: `info.version` में `ApidocConfig.version` को प्राथमिकता और फिर Cargo पैकेज संस्करण (वर्तमान में 2.2.0)
+- **markdown**: समूह-वार सूची + पैरामीटर तालिका + प्रतिक्रिया ब्लॉक; **typescript**: group namespace में `{Name}Params` / `{Name}Result` टाइप बनाता है, बिना समूह वाले इंटरफ़ेस `defaultGroup` में जाते हैं (`default` TS में आरक्षित शब्द); **swagger**: `info.version` में `ApidocConfig.version` को प्राथमिकता और फिर Cargo पैकेज संस्करण (वर्तमान में 2.2.1)
 - **actix-web अडैप्टर** (`crates/apidoc/src/actix.rs`): axum अडैप्टर के साथ कार्यक्षमता 1:1 — `apidoc_routes(ApidocConfig) -> Scope` /apidoc, /apidoc/api.json, /apidoc/mock, /apidoc/export माउंट करता है, `cors_layer(CorsConfig)` क्रॉस-डोमेन की अनुमति देता है
 - **UI साझाकरण**: दस्तावेज़ UI (`src/ui.html`) कोर crate में ऊपर स्थानांतरित, `pub const UI_HTML` निर्यात, दोनों अडैप्टर एक ही प्रति संदर्भित करते हैं (रिलीज़ पैकेजिंग सुरक्षित)
 
@@ -143,7 +143,7 @@ apidoc-rust का कार्यान्वयन दृष्टिकोण
 ```
 apidoc-rust/
 ├── Cargo.toml                 # workspace कॉन्फ़िग (resolver 2)
-├── VERSION                    # प्रोजेक्ट संस्करण (v2.2.0)
+├── VERSION                    # प्रोजेक्ट संस्करण (v2.2.1)
 ├── crates/
 │   ├── apidoc/                # रनटाइम कोर (फ़्रेमवर्क-निरपेक्ष)
 │   │   ├── src/lib.rs         # डेटा मॉडल + DocRegistry संग्रह + api.json + UI_HTML + UiMode
@@ -304,7 +304,7 @@ GET /apidoc/export?format=asyncapi  # AsyncAPI 2.6 event/streaming spec (applica
 
 - **markdown**: प्रोजेक्ट Wiki / रिलीज़ नोट्स में चिपकाने के लिए उपयुक्त, समूह के अनुसार कैटलॉग, प्रत्येक इंटरफ़ेस में पैरामीटर तालिका और रिस्पॉन्स ब्लॉक;
 - **typescript**: फ्रंटएंड सीधे टाइप परिभाषाओं के रूप में चिपका सकता है; बिना समूह वाले इंटरफ़ेस `defaultGroup` namespace में जाते हैं (`default` TS का आरक्षित शब्द है, पहचानकर्ता नहीं बन सकता);
-- **swagger**: `info.version` `ApidocConfig.version` (दस्तावेज़ीकृत API संस्करण) से लिया जाता है, अनसेट होने पर apidoc-rust पैकेज संस्करण (वर्तमान में 2.2.0) पर गिरता है; path पैरामीटर URL टेम्पलेट से आते हैं, इसलिए सीधे Swagger UI या कोड जनरेटर में आयात किया जा सकता है।
+- **swagger**: `info.version` `ApidocConfig.version` (दस्तावेज़ीकृत API संस्करण) से लिया जाता है, अनसेट होने पर apidoc-rust पैकेज संस्करण (वर्तमान में 2.2.1) पर गिरता है; path पैरामीटर URL टेम्पलेट से आते हैं, इसलिए सीधे Swagger UI या कोड जनरेटर में आयात किया जा सकता है।
 - **asyncapi**: WebSocket, SSE, MQTT, Kafka, STOMP आदि इवेंट endpoints के लिए channel/operation/message (AsyncAPI 2.6)।
 
 ### 7. actix-web अडैप्टर

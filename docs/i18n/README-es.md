@@ -68,7 +68,7 @@ Enfoque de implementación de apidoc-rust:
 
 - **Exportación en cuatro formatos** (`crates/apidoc/src/export/`): markdown / typescript / swagger (OpenAPI 3.0.0) / AsyncAPI 2.6 (P6); el crate central proporciona `export::markdown::render` / `export::typescript::render` / `export::swagger::render` / `export::asyncapi::render`
 - **Rutas de exportación**: los adaptadores añaden `GET /apidoc/export?format=md|ts|swagger|asyncapi`, formato desconocido → 400; Content-Type: `text/markdown` / `application/typescript` / `application/json`
-- **markdown**: índice por grupos + tabla de parámetros + bloque de respuesta; **typescript**: genera los tipos `{Name}Params` / `{Name}Result` por namespace de grupo, las interfaces sin grupo caen en `defaultGroup` (`default` es palabra reservada de TS); **swagger**: `info.version` prefiere `ApidocConfig.version` y recurre a la versión del paquete de Cargo (actualmente 2.2.0)
+- **markdown**: índice por grupos + tabla de parámetros + bloque de respuesta; **typescript**: genera los tipos `{Name}Params` / `{Name}Result` por namespace de grupo, las interfaces sin grupo caen en `defaultGroup` (`default` es palabra reservada de TS); **swagger**: `info.version` prefiere `ApidocConfig.version` y recurre a la versión del paquete de Cargo (actualmente 2.2.1)
 - **Adaptador actix-web** (`crates/apidoc/src/actix.rs`): funcionalidad 1:1 con el adaptador axum — `apidoc_routes(ApidocConfig) -> Scope` monta /apidoc, /apidoc/api.json, /apidoc/mock, /apidoc/export, `cors_layer(CorsConfig)` permite CORS
 - **UI compartida**: la UI de documentación (`src/ui.html`) sube al crate central, exportada como `pub const UI_HTML`, ambos adaptadores referencian la misma copia (seguro para el empaquetado de publicación)
 
@@ -143,7 +143,7 @@ Salvo `websocket`, los ejecutores de streaming aún no están conectados a sesio
 ```
 apidoc-rust/
 ├── Cargo.toml                 # configuración del workspace (resolver 2)
-├── VERSION                    # versión del proyecto (v2.2.0)
+├── VERSION                    # versión del proyecto (v2.2.1)
 ├── crates/
 │   ├── apidoc/                # núcleo de ejecución (agnóstico al framework)
 │   │   ├── src/lib.rs         # modelo de datos + agregación DocRegistry + api.json + UI_HTML + UiMode
@@ -304,7 +304,7 @@ GET /apidoc/export?format=asyncapi  # AsyncAPI 2.6 event/streaming spec (applica
 
 - **markdown**: ideal para pegar en el Wiki del proyecto / notas de versión, índice por grupos, cada interfaz con tabla de parámetros y bloque de respuesta;
 - **typescript**: el front puede pegar directamente las definiciones de tipos; las interfaces sin grupo caen en el namespace `defaultGroup` (`default` es palabra reservada de TS, no puede usarse como identificador);
-- **swagger**: `info.version` toma `ApidocConfig.version` (la versión documentada de la API) y, si no está, recurre a la versión del paquete apidoc-rust (actualmente 2.2.0); los parámetros de ruta provienen de la plantilla de URL, por lo que la especificación se importa directamente en Swagger UI o en un generador de código.
+- **swagger**: `info.version` toma `ApidocConfig.version` (la versión documentada de la API) y, si no está, recurre a la versión del paquete apidoc-rust (actualmente 2.2.1); los parámetros de ruta provienen de la plantilla de URL, por lo que la especificación se importa directamente en Swagger UI o en un generador de código.
 - **asyncapi**: canales/operaciones/mensajes para WebSocket, SSE, MQTT, Kafka, STOMP y otros endpoints de eventos (AsyncAPI 2.6).
 
 ### 7. Adaptador actix-web

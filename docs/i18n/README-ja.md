@@ -68,7 +68,7 @@ apidoc-rust の実装方針：
 
 - **4 形式のエクスポート** (`crates/apidoc/src/export/`): markdown / typescript / swagger (OpenAPI 3.0.0) / AsyncAPI 2.6 (P6)。コア crate は `export::markdown::render` / `export::typescript::render` / `export::swagger::render` / `export::asyncapi::render` を提供
 - **エクスポートルート**: アダプタに `GET /apidoc/export?format=md|ts|swagger|asyncapi` を追加、不明な形式は 400。Content-Type はそれぞれ `text/markdown` / `application/typescript` / `application/json`
-- **markdown**: グループ別インデックス + パラメータ表 + レスポンスブロック。**typescript**: group namespace ごとに `{Name}Params` / `{Name}Result` 型を生成し、未グループのインターフェースは `defaultGroup` に入ります（`default` は TS の予約語）。**swagger**: `info.version` は `ApidocConfig.version` を優先し、なければ Cargo パッケージ版（現在 2.2.0）にフォールバック
+- **markdown**: グループ別インデックス + パラメータ表 + レスポンスブロック。**typescript**: group namespace ごとに `{Name}Params` / `{Name}Result` 型を生成し、未グループのインターフェースは `defaultGroup` に入ります（`default` は TS の予約語）。**swagger**: `info.version` は `ApidocConfig.version` を優先し、なければ Cargo パッケージ版（現在 2.2.1）にフォールバック
 - **actix-web アダプタ**（`crates/apidoc/src/actix.rs`）：axum アダプタと機能 1:1——`apidoc_routes(ApidocConfig) -> Scope` で /apidoc、/apidoc/api.json、/apidoc/mock、/apidoc/export をマウント、`cors_layer(CorsConfig)` がクロスオリジンを許可
 - **UI 共有**：ドキュメント UI（`src/ui.html`）をコア crate に移動し、`pub const UI_HTML` としてエクスポート、両アダプタは同一のものを参照（リリースパッケージングでも安全）
 
@@ -143,7 +143,7 @@ apidoc-rust の実装方針：
 ```
 apidoc-rust/
 ├── Cargo.toml                 # workspace 設定 (resolver 2)
-├── VERSION                    # プロジェクト版 (v2.2.0)
+├── VERSION                    # プロジェクト版 (v2.2.1)
 ├── crates/
 │   ├── apidoc/                # ランタイムコア (フレームワーク非依存)
 │   │   ├── src/lib.rs         # データモデル + DocRegistry 集約 + api.json + UI_HTML + UiMode
@@ -304,7 +304,7 @@ GET /apidoc/export?format=asyncapi  # AsyncAPI 2.6 event/streaming spec (applica
 
 - **markdown**：プロジェクト Wiki / リリースノートに貼り付けるのに適しており、グループごとにディレクトリを出力し、各インターフェースにパラメータ表とレスポンスブロック付き；
 - **typescript**：フロントエンドがそのまま型定義として貼り付け可能；未グループのインターフェースは `defaultGroup` 名前空間に入る（`default` は TS の予約語のため識別子にできない）；
-- **swagger**：`info.version` は `ApidocConfig.version`（ドキュメント化された API バージョン）から取得し、未設定時は apidoc-rust のパッケージバージョン（現在 2.2.0）にフォールバック；path パラメータは URL テンプレートに基づくため、そのまま Swagger UI やコードジェネレータにインポート可能。
+- **swagger**：`info.version` は `ApidocConfig.version`（ドキュメント化された API バージョン）から取得し、未設定時は apidoc-rust のパッケージバージョン（現在 2.2.1）にフォールバック；path パラメータは URL テンプレートに基づくため、そのまま Swagger UI やコードジェネレータにインポート可能。
 - **asyncapi**：WebSocket、SSE、MQTT、Kafka、STOMP などのイベントエンドポイント向けの channel/operation/message を出力（AsyncAPI 2.6）。
 
 ### 7. actix-web アダプタ
