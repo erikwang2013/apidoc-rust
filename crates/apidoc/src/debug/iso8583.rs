@@ -37,7 +37,9 @@ pub async fn execute(
         None => match ep {
             Some(ep) if !ep.params.is_empty() => fields_from_params(&ep.params)?,
             _ => {
-                return Err("iso8583 requires opts.fields JSON or endpoint params with field/ty".into())
+                return Err(
+                    "iso8583 requires opts.fields JSON or endpoint params with field/ty".into(),
+                )
             }
         },
     };
@@ -59,7 +61,10 @@ pub async fn execute(
         .ok_or("iso8583 requires opts.mti (e.g. \"0200\")")?;
     let message = encode_with_specs(&mti, &specs, &body)?;
     if message.len() > cfg.max_bytes {
-        return Err(format!("iso8583 request exceeds max_bytes ({})", cfg.max_bytes));
+        return Err(format!(
+            "iso8583 request exceeds max_bytes ({})",
+            cfg.max_bytes
+        ));
     }
 
     let framing = opt(req, ep, "framing").unwrap_or_else(|| "2".into());
@@ -156,9 +161,7 @@ async fn read_framed(
         _ => u32::from_be_bytes([head[0], head[1], head[2], head[3]]) as usize,
     };
     if len > max_bytes {
-        return Err(format!(
-            "iso8583 response exceeds max_bytes ({max_bytes})"
-        ));
+        return Err(format!("iso8583 response exceeds max_bytes ({max_bytes})"));
     }
     let mut body = vec![0u8; len];
     stream

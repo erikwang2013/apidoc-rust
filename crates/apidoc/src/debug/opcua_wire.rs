@@ -247,7 +247,11 @@ pub(crate) fn put_localized_text(out: &mut Vec<u8>, text: &str) {
     put_string(out, text);
 }
 
-pub(crate) fn put_extension_object(out: &mut Vec<u8>, type_id: u32, body: impl FnOnce(&mut Vec<u8>)) {
+pub(crate) fn put_extension_object(
+    out: &mut Vec<u8>,
+    type_id: u32,
+    body: impl FnOnce(&mut Vec<u8>),
+) {
     put_node_id(out, type_id);
     if type_id == 0 {
         out.push(0x00); // null ExtensionObject

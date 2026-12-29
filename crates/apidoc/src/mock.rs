@@ -148,11 +148,31 @@ mod tests {
     use super::*;
 
     fn param(name: &'static str, ty: &'static str, mock: Option<&'static str>) -> DocParam {
-        DocParam { name, ty, required: false, default: None, desc: None, mock, field: None, children: &[] }
+        DocParam {
+            name,
+            ty,
+            required: false,
+            default: None,
+            desc: None,
+            mock,
+            field: None,
+            children: &[],
+        }
     }
 
-    fn spec(url: &str, method: &str, params: Vec<DocParam>, querys: Vec<DocParam>) -> MockEndpointSpec {
-        MockEndpointSpec { url: url.into(), method: method.into(), params, querys, route_params: vec![] }
+    fn spec(
+        url: &str,
+        method: &str,
+        params: Vec<DocParam>,
+        querys: Vec<DocParam>,
+    ) -> MockEndpointSpec {
+        MockEndpointSpec {
+            url: url.into(),
+            method: method.into(),
+            params,
+            querys,
+            route_params: vec![],
+        }
     }
 
     fn mock_of<'a>(v: &'a Value, key: &str) -> &'a Value {
@@ -162,15 +182,23 @@ mod tests {
     // 优先级：显式 mock 值 > fake: 前缀 > ty 默认
     #[test]
     fn priority_explicit_mock_beats_fake_and_ty_default() {
-        let v = generate_mock(&spec("/x", "GET", vec![
-            param("a", "string", Some("explicit")),
-            param("b", "string", Some("fake:name")),
-            param("c", "int", None),
-        ], vec![]));
+        let v = generate_mock(&spec(
+            "/x",
+            "GET",
+            vec![
+                param("a", "string", Some("explicit")),
+                param("b", "string", Some("fake:name")),
+                param("c", "int", None),
+            ],
+            vec![],
+        ));
         let params = mock_of(&v, "params");
         assert_eq!(params["a"], "explicit");
         let b = params["b"].as_str().unwrap();
-        assert!(!b.is_empty() && b != "fake:name", "fake:name 应产出真实值, got {b}");
+        assert!(
+            !b.is_empty() && b != "fake:name",
+            "fake:name 应产出真实值, got {b}"
+        );
         assert_eq!(params["c"], "1");
     }
 
@@ -178,14 +206,32 @@ mod tests {
     #[test]
     fn fake_rules_produce_real_values() {
         let rules = [
-            "fake:name", "fake:company", "fake:email", "fake:phone", "fake:url",
-            "fake:ip", "fake:city", "fake:country", "fake:text", "fake:number",
-            "fake:int", "fake:float", "fake:bool", "fake:uuid", "fake:date",
+            "fake:name",
+            "fake:company",
+            "fake:email",
+            "fake:phone",
+            "fake:url",
+            "fake:ip",
+            "fake:city",
+            "fake:country",
+            "fake:text",
+            "fake:number",
+            "fake:int",
+            "fake:float",
+            "fake:bool",
+            "fake:uuid",
+            "fake:date",
         ];
         let params: Vec<DocParam> = rules
             .iter()
             .enumerate()
-            .map(|(i, r)| param(Box::leak(format!("p{i}").into_boxed_str()), "string", Some(r)))
+            .map(|(i, r)| {
+                param(
+                    Box::leak(format!("p{i}").into_boxed_str()),
+                    "string",
+                    Some(r),
+                )
+            })
             .collect();
         let v = generate_mock(&spec("/x", "GET", params, vec![]));
         let params = mock_of(&v, "params");
@@ -199,14 +245,24 @@ mod tests {
     // 未知名 fake 规则回退 ty 默认
     #[test]
     fn unknown_fake_rule_falls_back_to_ty_default() {
-        let v = generate_mock(&spec("/x", "GET", vec![param("a", "int", Some("fake:no_such_rule"))], vec![]));
+        let v = generate_mock(&spec(
+            "/x",
+            "GET",
+            vec![param("a", "int", Some("fake:no_such_rule"))],
+            vec![],
+        ));
         assert_eq!(mock_of(&v, "params")["a"], "1");
     }
 
     // mock=""（空字符串，注解层可产生）不算显式值，落 ty 默认
     #[test]
     fn empty_mock_string_falls_back_to_ty_default() {
-        let v = generate_mock(&spec("/x", "GET", vec![param("a", "int", Some(""))], vec![]));
+        let v = generate_mock(&spec(
+            "/x",
+            "GET",
+            vec![param("a", "int", Some(""))],
+            vec![],
+        ));
         assert_eq!(mock_of(&v, "params")["a"], "1");
     }
 
@@ -214,44 +270,99 @@ mod tests {
     #[test]
     fn explicit_mock_beats_children() {
         const CHILD: DocParam = DocParam {
-            name: "id", ty: "int", required: false,
-            default: None, desc: None, mock: None, field: None, children: &[],
+            name: "id",
+            ty: "int",
+            required: false,
+            default: None,
+            desc: None,
+            mock: None,
+            field: None,
+            children: &[],
         };
         static LITERAL: DocParam = DocParam {
-            name: "user", ty: "object", required: false,
-            default: None, desc: None, mock: Some("override"), field: None, children: &[CHILD],
+            name: "user",
+            ty: "object",
+            required: false,
+            default: None,
+            desc: None,
+            mock: Some("override"),
+            field: None,
+            children: &[CHILD],
         };
         static FAKED: DocParam = DocParam {
-            name: "org", ty: "object", required: false,
-            default: None, desc: None, mock: Some("fake:name"), field: None, children: &[CHILD],
+            name: "org",
+            ty: "object",
+            required: false,
+            default: None,
+            desc: None,
+            mock: Some("fake:name"),
+            field: None,
+            children: &[CHILD],
         };
-        let v = generate_mock(&spec("/x", "GET", vec![LITERAL.clone(), FAKED.clone()], vec![]));
+        let v = generate_mock(&spec(
+            "/x",
+            "GET",
+            vec![LITERAL.clone(), FAKED.clone()],
+            vec![],
+        ));
         let params = mock_of(&v, "params");
         assert_eq!(params["user"], "override", "显式 mock 应覆盖 children");
         let org = params["org"].as_str().unwrap();
-        assert!(!org.is_empty() && org != "fake:name", "fake 规则应覆盖 children, got {org}");
+        assert!(
+            !org.is_empty() && org != "fake:name",
+            "fake 规则应覆盖 children, got {org}"
+        );
     }
 
     // children 递归嵌套对象；array 生成 2 项
     #[test]
     fn children_recurse_into_nested_object_and_array_makes_two() {
         const CHILD_ID: DocParam = DocParam {
-            name: "id", ty: "int", required: false,
-            default: None, desc: None, mock: None, field: None, children: &[],
+            name: "id",
+            ty: "int",
+            required: false,
+            default: None,
+            desc: None,
+            mock: None,
+            field: None,
+            children: &[],
         };
         const CHILD_NAME: DocParam = DocParam {
-            name: "name", ty: "string", required: false,
-            default: None, desc: None, mock: Some("fake:name"), field: None, children: &[],
+            name: "name",
+            ty: "string",
+            required: false,
+            default: None,
+            desc: None,
+            mock: Some("fake:name"),
+            field: None,
+            children: &[],
         };
         static USER: DocParam = DocParam {
-            name: "user", ty: "object", required: false,
-            default: None, desc: None, mock: None, field: None, children: &[CHILD_ID, CHILD_NAME],
+            name: "user",
+            ty: "object",
+            required: false,
+            default: None,
+            desc: None,
+            mock: None,
+            field: None,
+            children: &[CHILD_ID, CHILD_NAME],
         };
         static ITEMS: DocParam = DocParam {
-            name: "items", ty: "array", required: false,
-            default: None, desc: None, mock: None, field: None, children: &[CHILD_ID],
+            name: "items",
+            ty: "array",
+            required: false,
+            default: None,
+            desc: None,
+            mock: None,
+            field: None,
+            children: &[CHILD_ID],
         };
-        let v = generate_mock(&spec("/x", "GET", vec![USER.clone(), ITEMS.clone()], vec![]));
+        let v = generate_mock(&spec(
+            "/x",
+            "GET",
+            vec![USER.clone(), ITEMS.clone()],
+            vec![],
+        ));
         let params = mock_of(&v, "params");
         assert_eq!(params["user"]["id"], "1");
         let inner_name = params["user"]["name"].as_str().unwrap();
@@ -266,16 +377,34 @@ mod tests {
     #[test]
     fn nested_array_recurses_two_items_per_level() {
         const C: DocParam = DocParam {
-            name: "c", ty: "int", required: false,
-            default: None, desc: None, mock: None, field: None, children: &[],
+            name: "c",
+            ty: "int",
+            required: false,
+            default: None,
+            desc: None,
+            mock: None,
+            field: None,
+            children: &[],
         };
         const B: DocParam = DocParam {
-            name: "b", ty: "array", required: false,
-            default: None, desc: None, mock: None, field: None, children: &[C],
+            name: "b",
+            ty: "array",
+            required: false,
+            default: None,
+            desc: None,
+            mock: None,
+            field: None,
+            children: &[C],
         };
         static A: DocParam = DocParam {
-            name: "a", ty: "array", required: false,
-            default: None, desc: None, mock: None, field: None, children: &[B],
+            name: "a",
+            ty: "array",
+            required: false,
+            default: None,
+            desc: None,
+            mock: None,
+            field: None,
+            children: &[B],
         };
         let v = generate_mock(&spec("/x", "GET", vec![A.clone()], vec![]));
         let a = mock_of(&v, "params")["a"].as_array().unwrap();
@@ -287,14 +416,19 @@ mod tests {
     // ty 默认映射
     #[test]
     fn ty_default_mapping() {
-        let v = generate_mock(&spec("/x", "GET", vec![
-            param("i", "int", None),
-            param("f", "float", None),
-            param("b", "bool", None),
-            param("o", "object", None),
-            param("s", "string", None),
-            param("u", "unknown", None),
-        ], vec![]));
+        let v = generate_mock(&spec(
+            "/x",
+            "GET",
+            vec![
+                param("i", "int", None),
+                param("f", "float", None),
+                param("b", "bool", None),
+                param("o", "object", None),
+                param("s", "string", None),
+                param("u", "unknown", None),
+            ],
+            vec![],
+        ));
         let params = mock_of(&v, "params");
         assert_eq!(params["i"], "1");
         assert_eq!(params["f"], "0.5");

@@ -13,15 +13,16 @@ use std::time::{Duration, Instant};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpStream, UdpSocket};
 
-pub async fn execute(
-    cfg: &DebugConfig,
-    req: &DebugRequest,
-) -> Result<DebugResponse, String> {
+pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugResponse, String> {
     let started = Instant::now();
     let transport = match req.kind.as_str() {
         "tcp" => "tcp",
         "udp" => "udp",
-        "raw" => req.opts.get("transport").map(String::as_str).unwrap_or("tcp"),
+        "raw" => req
+            .opts
+            .get("transport")
+            .map(String::as_str)
+            .unwrap_or("tcp"),
         "unix" => "unix",
         other => return Err(format!("unsupported socket kind `{other}`")),
     };
@@ -55,10 +56,12 @@ pub(crate) fn parse_host_port(target: &str, transport: &str) -> Result<(String, 
     } else {
         format!("{transport}://{target}")
     };
-    let url = reqwest::Url::parse(&with_scheme)
-        .map_err(|e| format!("invalid target `{target}`: {e}"))?;
+    let url =
+        reqwest::Url::parse(&with_scheme).map_err(|e| format!("invalid target `{target}`: {e}"))?;
     let host = url.host_str().ok_or("target requires a host")?.to_string();
-    let port = url.port_or_known_default().ok_or("target requires a port")?;
+    let port = url
+        .port_or_known_default()
+        .ok_or("target requires a port")?;
     Ok((host, port))
 }
 
@@ -67,7 +70,9 @@ fn unix_path(target: &str) -> String {
 }
 
 fn read_ms(cfg: &DebugConfig, req: &DebugRequest) -> u64 {
-    opts_u64(req, "read_ms").unwrap_or(500).clamp(1, cfg.timeout_ms.max(1))
+    opts_u64(req, "read_ms")
+        .unwrap_or(500)
+        .clamp(1, cfg.timeout_ms.max(1))
 }
 
 async fn tcp_exchange(
@@ -84,15 +89,16 @@ async fn tcp_exchange(
     read_window(cfg, req, &mut stream).await
 }
 
-async fn unix_exchange(cfg: &DebugConfig, req: &DebugRequest, path: &str) -> Result<Vec<u8>, String> {
+async fn unix_exchange(
+    cfg: &DebugConfig,
+    req: &DebugRequest,
+    path: &str,
+) -> Result<Vec<u8>, String> {
     let connect_timeout = Duration::from_millis(cfg.timeout_ms.max(1));
-    let mut stream = tokio::time::timeout(
-        connect_timeout,
-        tokio::net::UnixStream::connect(path),
-    )
-    .await
-    .map_err(|_| "unix connect timed out".to_string())?
-    .map_err(|e| format!("unix connect failed: {e}"))?;
+    let mut stream = tokio::time::timeout(connect_timeout, tokio::net::UnixStream::connect(path))
+        .await
+        .map_err(|_| "unix connect timed out".to_string())?
+        .map_err(|e| format!("unix connect failed: {e}"))?;
     write_body(cfg, req, &mut stream).await?;
     read_window(cfg, req, &mut stream).await
 }
@@ -107,7 +113,10 @@ async fn write_body<W: AsyncWriteExt + Unpin>(
     };
     let bytes = body.decode()?;
     if bytes.len() > cfg.max_bytes {
-        return Err(format!("request body exceeds max_bytes ({})", cfg.max_bytes));
+        return Err(format!(
+            "request body exceeds max_bytes ({})",
+            cfg.max_bytes
+        ));
     }
     if !bytes.is_empty() {
         writer
@@ -169,7 +178,10 @@ async fn udp_exchange(
         .transpose()?
         .unwrap_or_default();
     if body.len() > cfg.max_bytes {
-        return Err(format!("request body exceeds max_bytes ({})", cfg.max_bytes));
+        return Err(format!(
+            "request body exceeds max_bytes ({})",
+            cfg.max_bytes
+        ));
     }
     if !body.is_empty() {
         socket
@@ -215,18 +227,15 @@ async fn udp_exchange(
             .collect();
         let count = arr.len();
         Ok((
-            serde_json::json!({ "datagrams": arr }).to_string().into_bytes(),
+            serde_json::json!({ "datagrams": arr })
+                .to_string()
+                .into_bytes(),
             count,
         ))
     }
 }
 
-fn response(
-    started: Instant,
-    body: Vec<u8>,
-    peer: String,
-    datagrams: usize,
-) -> DebugResponse {
+fn response(started: Instant, body: Vec<u8>, peer: String, datagrams: usize) -> DebugResponse {
     let mut headers = BTreeMap::new();
     headers.insert("x-peer".into(), peer);
     headers.insert("x-datagrams".into(), datagrams.to_string());

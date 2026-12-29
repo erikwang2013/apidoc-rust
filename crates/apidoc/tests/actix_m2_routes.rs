@@ -34,9 +34,12 @@ async fn get(cfg: ApidocConfig, uri: String, origin: Option<String>) -> common::
     let body = actix_test::read_body(res).await;
     common::Resp::new(
         status.as_u16(),
-        headers
-            .iter()
-            .map(|(k, v)| (k.as_str().to_string(), String::from_utf8_lossy(v.as_bytes()).into_owned())),
+        headers.iter().map(|(k, v)| {
+            (
+                k.as_str().to_string(),
+                String::from_utf8_lossy(v.as_bytes()).into_owned(),
+            )
+        }),
         String::from_utf8(body.to_vec()).unwrap(),
     )
 }
@@ -100,7 +103,9 @@ async fn cors_whitelist_matches_exactly_and_never_credentials() {
         "白名单命中应反射 Origin"
     );
     assert!(
-        res.headers().get("access-control-allow-credentials").is_none(),
+        res.headers()
+            .get("access-control-allow-credentials")
+            .is_none(),
         "白名单模式也不得携带凭据"
     );
     let res = actix_test::call_service(

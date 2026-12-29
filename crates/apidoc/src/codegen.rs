@@ -98,10 +98,7 @@ pub fn find<'a>(name: &'a str, custom: &'a [crate::CodegenTemplate]) -> Option<&
     if let Some(t) = custom.iter().find(|t| t.name == name) {
         return Some(&t.template);
     }
-    TEMPLATES
-        .iter()
-        .find(|(n, _)| *n == name)
-        .map(|(_, t)| *t)
+    TEMPLATES.iter().find(|(n, _)| *n == name).map(|(_, t)| *t)
 }
 
 /// 渲染模板。确定性：同一 (template, doc) 恒得同一输出（纯字符串拼接，
@@ -272,7 +269,10 @@ fn each_items<'a>(
     items
         .into_iter()
         .enumerate()
-        .map(|(i, item)| Frame { item, last: i + 1 == n })
+        .map(|(i, item)| Frame {
+            item,
+            last: i + 1 == n,
+        })
         .collect()
 }
 
@@ -281,9 +281,13 @@ fn each_items<'a>(
 fn lookup(key: &str, stack: &[Frame<'_>], doc: &ApiDoc) -> Option<String> {
     // comma 是位置派生量，只由最内层块决定
     if key == "comma" {
-        return stack
-            .last()
-            .map(|f| if f.last { String::new() } else { ",".to_string() });
+        return stack.last().map(|f| {
+            if f.last {
+                String::new()
+            } else {
+                ",".to_string()
+            }
+        });
     }
     for f in stack.iter().rev() {
         if let Some(v) = item_var(&f.item, key) {
@@ -292,7 +296,9 @@ fn lookup(key: &str, stack: &[Frame<'_>], doc: &ApiDoc) -> Option<String> {
     }
     match key {
         "title" => Some(line_safe(doc.config.title.clone())),
-        "description" => Some(line_safe(doc.config.description.clone().unwrap_or_default())),
+        "description" => Some(line_safe(
+            doc.config.description.clone().unwrap_or_default(),
+        )),
         _ => None,
     }
 }
@@ -338,7 +344,11 @@ fn js_str(s: &str) -> String {
 fn fn_ident(method: &str, group: &str) -> String {
     let mut out = String::with_capacity(method.len() + group.len() + 1);
     for c in format!("{method}_{group}").chars() {
-        out.push(if c.is_alphanumeric() || c == '_' { c } else { '_' });
+        out.push(if c.is_alphanumeric() || c == '_' {
+            c
+        } else {
+            '_'
+        });
     }
     if out.is_empty() || out.chars().next().is_some_and(|c| c.is_numeric()) {
         out.insert(0, '_');

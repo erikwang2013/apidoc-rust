@@ -20,15 +20,19 @@ use apidoc::ApidocConfig;
 /// driver：建 App、发 GET、把响应归一化成 common::Resp（断言体共享）。
 async fn get(cfg: ApidocConfig, uri: String) -> common::Resp {
     let app = actix_test::init_service(App::new().service(apidoc_routes(cfg))).await;
-    let res = actix_test::call_service(&app, actix_test::TestRequest::get().uri(&uri).to_request()).await;
+    let res =
+        actix_test::call_service(&app, actix_test::TestRequest::get().uri(&uri).to_request()).await;
     let status = res.status();
     let headers = res.headers().clone();
     let body = actix_test::read_body(res).await;
     common::Resp::new(
         status.as_u16(),
-        headers
-            .iter()
-            .map(|(k, v)| (k.as_str().to_string(), String::from_utf8_lossy(v.as_bytes()).into_owned())),
+        headers.iter().map(|(k, v)| {
+            (
+                k.as_str().to_string(),
+                String::from_utf8_lossy(v.as_bytes()).into_owned(),
+            )
+        }),
         String::from_utf8(body.to_vec()).unwrap(),
     )
 }

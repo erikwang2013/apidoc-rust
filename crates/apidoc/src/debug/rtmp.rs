@@ -160,11 +160,7 @@ impl ChunkReader {
                     ));
                 }
                 let want = (current.length - current.payload.len()).min(self.chunk_size);
-                let buffered = self
-                    .states
-                    .values()
-                    .map(|s| s.payload.len())
-                    .sum::<usize>()
+                let buffered = self.states.values().map(|s| s.payload.len()).sum::<usize>()
                     + current.payload.len();
                 (want, buffered)
             };

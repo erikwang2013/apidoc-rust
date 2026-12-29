@@ -82,11 +82,17 @@ fn user_table() -> TableDef {
 }
 
 fn cfg(tables: Vec<TableDef>) -> ApidocConfig {
-    ApidocConfig { title: "t".into(), tables, ..Default::default() }
+    ApidocConfig {
+        title: "t".into(),
+        tables,
+        ..Default::default()
+    }
 }
 
 fn find<'a>(eps: &'a [DocEndpoint], url: &str) -> &'a DocEndpoint {
-    eps.iter().find(|e| e.url == url).expect("endpoint not found")
+    eps.iter()
+        .find(|e| e.url == url)
+        .expect("endpoint not found")
 }
 
 fn find_json<'a>(eps: &'a Value, url: &str) -> &'a Value {

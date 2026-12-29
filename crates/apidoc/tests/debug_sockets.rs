@@ -201,7 +201,12 @@ async fn unix_stream_echo_and_default_deny() {
 
     let err = execute(
         &allow_private(),
-        &req("unix", target.clone(), Some("ping"), &[("expect_bytes", "4")]),
+        &req(
+            "unix",
+            target.clone(),
+            Some("ping"),
+            &[("expect_bytes", "4")],
+        ),
         None,
     )
     .await

@@ -3,11 +3,11 @@
 //! 由结构性共享保证：404/400 语义、Content-Type、mock 匹配逻辑）。
 //! 服务端调试路由默认关闭；开启需 DebugConfig + 全局鉴权 + feature `debug-http`。
 
+use crate::route_core::{self, Core, R};
+use crate::ApidocConfig;
 use actix_cors::Cors;
 use actix_web::http::header;
 use actix_web::{web, HttpRequest, HttpResponse, Scope};
-use crate::route_core::{self, Core, R};
-use crate::ApidocConfig;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
@@ -26,7 +26,10 @@ pub fn cors_layer(config: CorsConfig) -> Cors {
     if config.allow_origins.is_empty() || config.allow_origins.iter().any(|o| o == "*") {
         cors.allow_any_origin().send_wildcard()
     } else {
-        config.allow_origins.iter().fold(cors, |c, o| c.allowed_origin(o))
+        config
+            .allow_origins
+            .iter()
+            .fold(cors, |c, o| c.allowed_origin(o))
     }
 }
 
@@ -45,7 +48,10 @@ pub fn apidoc_routes(config: ApidocConfig) -> Scope {
         .app_data(core)
         // UI 页与宠物图标不设守卫（见 route_core::UI/PET）。
         .route("", web::get().to(ui_root))
-        .route("/pet.svg", web::get().to(|| async { response(route_core::PET) }))
+        .route(
+            "/pet.svg",
+            web::get().to(|| async { response(route_core::PET) }),
+        )
         // 登录用 POST：密码走 body，不进 URL/日志（GET 的 ?password= 已废弃）
         .route("/auth", web::post().to(auth))
         // 以下数据路由均经 route_core 守卫，失败 401 DENIED_BODY
@@ -88,7 +94,10 @@ pub fn apidoc_routes(config: ApidocConfig) -> Scope {
         .route("/ui/v1/debugPoll", web::post().to(ui_debug_poll))
         .route("/ui/v1/debugStop", web::post().to(ui_debug_stop))
         .route("/ui/v1/addApiShare", web::post().to(ui_add_api_share))
-        .route("/ui/v1/getApiShareList", web::post().to(ui_get_api_share_list))
+        .route(
+            "/ui/v1/getApiShareList",
+            web::post().to(ui_get_api_share_list),
+        )
         .route(
             "/ui/v1/getApiShareDetail",
             web::post().to(ui_get_api_share_detail),
@@ -100,7 +109,10 @@ pub fn apidoc_routes(config: ApidocConfig) -> Scope {
         )
         .route("/ui/v1/cache/clear", web::post().to(ui_cache_clear))
         .route("/ui/v1/cache/warm", web::post().to(ui_cache_warm))
-        .route("/ui/v1/renderCodeTemplate", web::post().to(ui_render_code_template))
+        .route(
+            "/ui/v1/renderCodeTemplate",
+            web::post().to(ui_render_code_template),
+        )
         .route("/ui/v1/exportAllData", web::post().to(ui_export_all_data));
     #[cfg(feature = "debug-session")]
     let scope = scope.route("/debug/stream", web::get().to(debug_stream));
@@ -232,7 +244,11 @@ async fn ui_get_api_share_list(
     req: HttpRequest,
     body: web::Bytes,
 ) -> HttpResponse {
-    response(crate::uiapi::get_api_share_list(&core, &body, &bearer(&req)))
+    response(crate::uiapi::get_api_share_list(
+        &core,
+        &body,
+        &bearer(&req),
+    ))
 }
 
 async fn ui_get_api_share_detail(
@@ -240,7 +256,11 @@ async fn ui_get_api_share_detail(
     req: HttpRequest,
     body: web::Bytes,
 ) -> HttpResponse {
-    response(crate::uiapi::get_api_share_detail(&core, &body, &bearer(&req)))
+    response(crate::uiapi::get_api_share_detail(
+        &core,
+        &body,
+        &bearer(&req),
+    ))
 }
 
 async fn ui_delete_api_share(
@@ -256,7 +276,11 @@ async fn ui_handle_api_share_action(
     req: HttpRequest,
     body: web::Bytes,
 ) -> HttpResponse {
-    response(crate::uiapi::handle_api_share_action(&core, &body, &bearer(&req)))
+    response(crate::uiapi::handle_api_share_action(
+        &core,
+        &body,
+        &bearer(&req),
+    ))
 }
 
 async fn ui_cache_clear(core: web::Data<Arc<Core>>, req: HttpRequest) -> HttpResponse {
@@ -272,7 +296,11 @@ async fn ui_render_code_template(
     req: HttpRequest,
     body: web::Bytes,
 ) -> HttpResponse {
-    response(crate::uiapi::render_code_template(&core, &body, &bearer(&req)))
+    response(crate::uiapi::render_code_template(
+        &core,
+        &body,
+        &bearer(&req),
+    ))
 }
 
 async fn ui_export_all_data(
@@ -288,11 +316,17 @@ async fn auth(core: web::Data<Arc<Core>>, body: web::Bytes) -> HttpResponse {
     response(core.auth(&body))
 }
 
-async fn api_json(core: web::Data<Arc<Core>>, q: web::Query<HashMap<String, String>>) -> HttpResponse {
+async fn api_json(
+    core: web::Data<Arc<Core>>,
+    q: web::Query<HashMap<String, String>>,
+) -> HttpResponse {
     response(core.api_json(&q))
 }
 
-async fn export(core: web::Data<Arc<Core>>, q: web::Query<HashMap<String, String>>) -> HttpResponse {
+async fn export(
+    core: web::Data<Arc<Core>>,
+    q: web::Query<HashMap<String, String>>,
+) -> HttpResponse {
     response(core.export(&q))
 }
 
@@ -304,7 +338,10 @@ async fn share(core: web::Data<Arc<Core>>, q: web::Query<HashMap<String, String>
     response(core.share(&q))
 }
 
-async fn generate(core: web::Data<Arc<Core>>, q: web::Query<HashMap<String, String>>) -> HttpResponse {
+async fn generate(
+    core: web::Data<Arc<Core>>,
+    q: web::Query<HashMap<String, String>>,
+) -> HttpResponse {
     response(core.generate(&q))
 }
 
@@ -345,7 +382,10 @@ fn header_map(req: &actix_web::HttpRequest) -> BTreeMap<String, String> {
     req.headers()
         .iter()
         .filter_map(|(k, v)| {
-            Some((k.as_str().to_ascii_lowercase(), v.to_str().ok()?.to_string()))
+            Some((
+                k.as_str().to_ascii_lowercase(),
+                v.to_str().ok()?.to_string(),
+            ))
         })
         .collect()
 }
@@ -363,7 +403,15 @@ async fn debug_stream(
     };
     let (response, session, stream) = actix_ws::handle(&req, body)?;
     actix_web::rt::spawn(async move {
-        crate::debug::session::run(&cfg, None, ActixSocket { tx: session, rx: stream }).await;
+        crate::debug::session::run(
+            &cfg,
+            None,
+            ActixSocket {
+                tx: session,
+                rx: stream,
+            },
+        )
+        .await;
     });
     Ok(response)
 }

@@ -16,12 +16,7 @@ fn cfg() -> DebugConfig {
     }
 }
 
-fn req(
-    kind: &str,
-    target: String,
-    opts: &[(&str, &str)],
-    body: Option<Payload>,
-) -> DebugRequest {
+fn req(kind: &str, target: String, opts: &[(&str, &str)], body: Option<Payload>) -> DebugRequest {
     DebugRequest {
         kind: kind.into(),
         target,
@@ -59,7 +54,10 @@ async fn get_roundtrip_returns_code_payload_and_options() {
         assert_eq!(packet.header.code, MessageClass::Request(RequestType::Get));
         let request = coap_lite::CoapRequest::<()>::from_packet(packet, ());
         assert_eq!(request.get_path(), "sensors/temp");
-        assert!(request.message.get_option(CoapOption::ContentFormat).is_some());
+        assert!(request
+            .message
+            .get_option(CoapOption::ContentFormat)
+            .is_some());
 
         let mut response = response_packet(&request.message, ResponseType::Content);
         response.add_option(CoapOption::ContentFormat, vec![0]);
@@ -87,7 +85,10 @@ async fn get_roundtrip_returns_code_payload_and_options() {
     assert_eq!(value["payload"]["encoding"], "utf8");
     assert_eq!(value["payload"]["data"], "22.5");
     assert_eq!(value["options"]["content-format"], "0");
-    assert_eq!(result.headers.get("x-peer").map(String::as_str), Some(&*addr.to_string()));
+    assert_eq!(
+        result.headers.get("x-peer").map(String::as_str),
+        Some(&*addr.to_string())
+    );
     handle.await.unwrap();
 }
 
@@ -110,7 +111,10 @@ async fn observe_collects_notifications_until_messages_limit() {
         first.set_observe_value(1);
         first.add_option(CoapOption::ContentFormat, vec![0]);
         first.payload = b"one".to_vec();
-        server.send_to(&first.to_bytes().unwrap(), peer).await.unwrap();
+        server
+            .send_to(&first.to_bytes().unwrap(), peer)
+            .await
+            .unwrap();
 
         let mut second = Packet::new();
         second.header.set_version(1);
@@ -120,7 +124,10 @@ async fn observe_collects_notifications_until_messages_limit() {
         second.set_token(token);
         second.set_observe_value(2);
         second.payload = b"two".to_vec();
-        server.send_to(&second.to_bytes().unwrap(), peer).await.unwrap();
+        server
+            .send_to(&second.to_bytes().unwrap(), peer)
+            .await
+            .unwrap();
     });
 
     let result = execute(

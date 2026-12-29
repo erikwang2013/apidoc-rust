@@ -29,7 +29,11 @@ pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugRespo
     let duration = opts_u64(req, "duration_ms")
         .unwrap_or(3_000)
         .clamp(1, cfg.timeout_ms.max(1));
-    let operation = req.opts.get("operation").map(String::as_str).unwrap_or("interrogation");
+    let operation = req
+        .opts
+        .get("operation")
+        .map(String::as_str)
+        .unwrap_or("interrogation");
 
     // 先构造/校验 ASDU，非法操作不触达设备。
     let asdu = match operation {
@@ -89,7 +93,9 @@ pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugRespo
     let _ = write_apdu(&mut stream, &s_frame, &[]).await;
 
     if rows.is_empty() {
-        return Err(format!("iec104 timed out after {duration}ms without an ASDU"));
+        return Err(format!(
+            "iec104 timed out after {duration}ms without an ASDU"
+        ));
     }
     let bytes = serde_json::to_vec(&json!({ "asdu": rows }))
         .map_err(|e| format!("encode response: {e}"))?;
@@ -122,7 +128,9 @@ async fn write_apdu(stream: &mut TcpStream, ctrl: &[u8; 4], asdu: &[u8]) -> Resu
 /// 读取一个 APDU，返回控制域(4)+ASDU；超时/EOF 返回 None。
 async fn read_apdu(stream: &mut TcpStream, deadline: Instant) -> Result<Option<Vec<u8>>, String> {
     let mut header = [0u8; 2];
-    let Some(()) = read_exact_deadline(stream, &mut header, deadline).await? else { return Ok(None) };
+    let Some(()) = read_exact_deadline(stream, &mut header, deadline).await? else {
+        return Ok(None);
+    };
     if header[0] != 0x68 {
         return Err("invalid iec104 start byte".into());
     }
@@ -131,7 +139,9 @@ async fn read_apdu(stream: &mut TcpStream, deadline: Instant) -> Result<Option<V
         return Err(format!("invalid iec104 APDU length {length}"));
     }
     let mut body = vec![0u8; length];
-    let Some(()) = read_exact_deadline(stream, &mut body, deadline).await? else { return Ok(None) };
+    let Some(()) = read_exact_deadline(stream, &mut body, deadline).await? else {
+        return Ok(None);
+    };
     Ok(Some(body))
 }
 
@@ -163,10 +173,15 @@ async fn collect(
     let mut received_seq = 0u16;
     let mut frames = 0usize;
     while frames < MAX_FRAMES {
-        let Some(body) = read_apdu(stream, deadline).await? else { break };
+        let Some(body) = read_apdu(stream, deadline).await? else {
+            break;
+        };
         total += body.len() + 2;
         if total > cfg.max_bytes {
-            return Err(format!("iec104 response exceeds max_bytes ({})", cfg.max_bytes));
+            return Err(format!(
+                "iec104 response exceeds max_bytes ({})",
+                cfg.max_bytes
+            ));
         }
         frames += 1;
         if body[0] & 0x01 != 0 {
@@ -227,7 +242,11 @@ fn value_of(type_id: u8, data: &[u8]) -> Result<(Value, usize), String> {
     let f32_at = |n: usize| -> Result<Value, String> {
         let b = data.get(n..n + 4).ok_or("truncated iec104 value")?;
         let value = f32::from_le_bytes([b[0], b[1], b[2], b[3]]);
-        Ok(if value.is_finite() { json!(value) } else { json!(value.to_string()) })
+        Ok(if value.is_finite() {
+            json!(value)
+        } else {
+            json!(value.to_string())
+        })
     };
     let i32_at = |n: usize| -> Result<i32, String> {
         let b = data.get(n..n + 4).ok_or("truncated iec104 value")?;
@@ -274,7 +293,8 @@ fn parse_target(target: &str) -> Result<(String, u16), String> {
     } else {
         format!("iec104://{target}")
     };
-    let url = reqwest::Url::parse(&with_scheme).map_err(|e| format!("invalid target `{target}`: {e}"))?;
+    let url =
+        reqwest::Url::parse(&with_scheme).map_err(|e| format!("invalid target `{target}`: {e}"))?;
     match url.scheme() {
         "iec104" | "iec-60870-5-104" | "tcp" => {}
         other => return Err(format!("unsupported iec104 target scheme `{other}`")),
@@ -340,7 +360,10 @@ mod tests {
     #[test]
     fn target_defaults_to_2404() {
         assert_eq!(parse_target("host").unwrap(), ("host".into(), 2404));
-        assert_eq!(parse_target("tcp://host:2405").unwrap(), ("host".into(), 2405));
+        assert_eq!(
+            parse_target("tcp://host:2405").unwrap(),
+            ("host".into(), 2405)
+        );
         assert!(parse_target("http://host").is_err());
     }
 }

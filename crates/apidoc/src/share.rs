@@ -44,7 +44,11 @@ pub fn build_url(
 /// - 否则回落全局密码：未开鉴权或全局密码为空则不签发。
 ///
 /// token 与 `/apidoc/auth` 同构，因此 UI 的既有 token 逻辑无需特殊处理。
-pub fn token_for(auth: Option<&AuthConfig>, apps: &[AppConfig], app_key: Option<&str>) -> Option<String> {
+pub fn token_for(
+    auth: Option<&AuthConfig>,
+    apps: &[AppConfig],
+    app_key: Option<&str>,
+) -> Option<String> {
     // auth 缺省时与守卫一致地用 AuthConfig::default() 的 secret/expire 签发，
     // 否则签出的 token 校验不过。
     let default = AuthConfig::default();

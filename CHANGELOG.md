@@ -3,6 +3,49 @@
 本项目记录所有值得注意的变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循语义化版本。
 
+## [2.2.2] - 2026-12-29
+
+### Security
+
+- `serde_json` 1.0.151 → 1.0.157（RUSTSEC-2026-0649 / 0659 / 0650），
+  `url` 2.5.8 → 2.5.9（RUSTSEC-2026-0592）。
+- `actix-web` 4.15.0 → 4.25.1、`actix-http` 3.13.3 → 3.25.0（另含 `actix-router`、
+  `actix-web-codegen`、`impl-more` 更新），修复 RUSTSEC-2026-0446 / 0447 / 0448 /
+  0455 / 0552 / 0553 / 0554；该 feature 需 Rust 1.89+。
+- `tokio-xmpp` 4.0 → 6.0，换用 `hickory-resolver` / `hickory-proto` 0.26.4，修复
+  RUSTSEC-2026-0119 等 DNS 漏洞，并将 XMPP 执行器迁移到 6.0 的
+  `Client` / `DnsConfig` API；保留 `ring` + `webpki-roots` 仅 STARTTLS 组合，
+  该 feature 需 Rust 1.88+。
+- 用 `cargo update` 移除 yanked 的 `serde` / `serde_core` / `serde_derive` 1.0.229
+  （升至 1.0.230）与 `pin-project-lite` 0.2.17（升至 0.2.19）；`rustix` 1.1.5 → 1.1.7
+  （RUSTSEC-2026-0486）。
+- 剩余 5 个 advisory 仅存在于可选 `debug-mqtt`（`rumqttc` 0.25.1 固定依赖
+  `rustls-webpki` 0.102.8，仅用于 Error 类型，实际 TLS 校验走 rustls 0.23 /
+  webpki 0.103.16；0.102 无修复版本，升级路径等 rumqttc 换依赖），默认构建不含；
+  另 `chrono` / `instant` / `rustls-pemfile` 为 unmaintained 提示（无可升级修复），
+  见 Cargo.toml 注释。
+- SSRF 守卫统一去除 IPv6 字面量方括号后再做 allowlist、IP 校验与 DNS 解析，
+  修复 `http://[::1]/` 等 IPv6 目标被误拒的问题（`allow_hosts` 写 `::1` 或 `[::1]` 均可）。
+
+### Fixed
+
+- `apidoc-idl`：`.thrift` 字符串字面量按 UTF-8 字符解码（不再按字节强转导致乱码）；
+  `include`、`service` / `method` 名与 proto `--package` 覆盖值统一经 `rust_str` 转义，
+  防止换行/引号注入生成的 Rust 代码。
+- 鉴权退避文档修正：登录失败退避封顶为 10s（代码 `BACKOFF_CAP_SECS = 10`），
+  README 与各语言 i18n 文档由 60s 更正。
+
+### Changed
+
+- `debug-mqtt` 的 `rumqttc` 改用 `use-rustls-no-provider`，去掉默认启用的
+  `aws-lc-rs`，与 `reqwest` / `debug-xmpp` / `debug-http3` 统一走 `ring` provider，
+  避免多 provider 并存时 `ClientConfig::builder()` panic。
+- workspace / crates 版本升至 2.2.2，Cargo.lock 同步更新；`apidoc-test-fixtures`
+  标记 `publish = false`（仅 workspace 内部测试夹具）。
+- `rust-version` 保持 1.82：默认特性仍面向 Rust 1.82+；非默认 feature 的锁定依赖
+  要求更高：`mock`/`axum` 需 Rust 1.85+、`debug-*`（含 `debug-xmpp`）需 Rust 1.88+、
+  `actix` 需 Rust 1.89+（已在 Cargo.toml 与 README 注明）。
+
 ## [2.2.1] - 2026-11-05
 
 ### Security

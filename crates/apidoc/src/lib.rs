@@ -509,7 +509,11 @@ impl DocRegistry {
             append_table_fields(ep, &config.tables);
         }
         let apps = build_apps(&config.apps, &endpoints);
-        ApiDoc { config, endpoints, apps }
+        ApiDoc {
+            config,
+            endpoints,
+            apps,
+        }
     }
 
     /// 收集所有片段并按 id 合并为端点（不含 ref / table 解析，两个入口共用）。
@@ -604,15 +608,26 @@ fn build_apps(config_apps: &[AppConfig], endpoints: &[DocEndpoint]) -> Vec<AppDo
             eprintln!("apidoc: app `{}` not configured in ApidocConfig.apps, endpoints fall back to the default app", ep.app_key);
         }
     }
-    config_apps.iter().map(|c| build_app_doc(c, endpoints)).collect()
+    config_apps
+        .iter()
+        .map(|c| build_app_doc(c, endpoints))
+        .collect()
 }
 
 fn build_app_doc(cfg: &AppConfig, endpoints: &[DocEndpoint]) -> AppDoc {
-    let eps: Vec<DocEndpoint> = endpoints.iter().filter(|e| e.app_key == cfg.key).cloned().collect();
+    let eps: Vec<DocEndpoint> = endpoints
+        .iter()
+        .filter(|e| e.app_key == cfg.key)
+        .cloned()
+        .collect();
     AppDoc {
         key: cfg.key.clone(),
         title: cfg.title.clone(),
-        items: cfg.items.iter().map(|c| build_app_doc(c, endpoints)).collect(),
+        items: cfg
+            .items
+            .iter()
+            .map(|c| build_app_doc(c, endpoints))
+            .collect(),
         endpoints: eps,
     }
 }
@@ -621,9 +636,14 @@ fn build_app_doc(cfg: &AppConfig, endpoints: &[DocEndpoint]) -> AppDoc {
 /// 与 `ref` 语义一致（平铺复制），区别是数据源为 `ApidocConfig.tables` 而非其他端点。
 /// 未配置的 key 只警告不报错（与 ref 未命中同策略）。
 fn append_table_fields(ep: &mut DocEndpoint, tables: &[TableDef]) {
-    let Some(key) = ep.table.as_deref() else { return };
+    let Some(key) = ep.table.as_deref() else {
+        return;
+    };
     let Some(def) = tables.iter().find(|t| t.key == key) else {
-        eprintln!("apidoc: table `{key}` not found in config.tables for `{}`", ep.url);
+        eprintln!(
+            "apidoc: table `{key}` not found in config.tables for `{}`",
+            ep.url
+        );
         return;
     };
     for f in &def.fields {
@@ -709,10 +729,16 @@ fn find_ref_target(target: &str, ids: &[&'static str]) -> Option<usize> {
         return Some(j);
     }
     let suffix = format!("::{target}");
-    let mut hits = ids.iter().enumerate().filter(|(_, id)| id_base(id).ends_with(&suffix));
+    let mut hits = ids
+        .iter()
+        .enumerate()
+        .filter(|(_, id)| id_base(id).ends_with(&suffix));
     let (j, _) = hits.next()?;
     if hits.next().is_some() {
-        eprintln!("apidoc: ref `{target}` matches multiple endpoints, using `{}`", ids[j]);
+        eprintln!(
+            "apidoc: ref `{target}` matches multiple endpoints, using `{}`",
+            ids[j]
+        );
     }
     Some(j)
 }

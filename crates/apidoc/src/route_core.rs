@@ -27,22 +27,47 @@ pub struct R {
 
 impl R {
     fn new(status: u16, ct: &'static str, body: impl Into<Bytes>) -> R {
-        R { status, ct: Some(ct), body: body.into(), location: None }
+        R {
+            status,
+            ct: Some(ct),
+            body: body.into(),
+            location: None,
+        }
     }
 
     /// 无 Content-Type 的空响应（现状 share/generate 400 与 generate 404 的形状）。
     fn empty(status: u16) -> R {
-        R { status, ct: None, body: Bytes::new(), location: None }
+        R {
+            status,
+            ct: None,
+            body: Bytes::new(),
+            location: None,
+        }
     }
 
     fn redirect(location: &'static str) -> R {
-        R { status: 307, ct: None, body: Bytes::new(), location: Some(location) }
+        R {
+            status: 307,
+            ct: None,
+            body: Bytes::new(),
+            location: Some(location),
+        }
     }
 }
 
 /// UI 页与宠物图标（favicon + 页头 logo）：UI 内容的一部分，不设守卫。
-pub const UI: R = R { status: 200, ct: Some("text/html; charset=utf-8"), body: Bytes::from_static(crate::UI_HTML.as_bytes()), location: None };
-pub const PET: R = R { status: 200, ct: Some("image/svg+xml"), body: Bytes::from_static(crate::PET_SVG.as_bytes()), location: None };
+pub const UI: R = R {
+    status: 200,
+    ct: Some("text/html; charset=utf-8"),
+    body: Bytes::from_static(crate::UI_HTML.as_bytes()),
+    location: None,
+};
+pub const PET: R = R {
+    status: 200,
+    ct: Some("image/svg+xml"),
+    body: Bytes::from_static(crate::PET_SVG.as_bytes()),
+    location: None,
+};
 
 /// Vue 构建产物的请求级读取；`path` 是 `/apidoc/` 之后的部分。
 /// - API 命名空间不返回 SPA 壳（未知子路径保持 404 语义）；
@@ -62,7 +87,9 @@ fn serve_static(root: &Path, path: &str) -> R {
     }
     match resolve_under(root, rel) {
         Some(file) => read_file(&file),
-        None if !rel.rsplit('/').next().unwrap_or("").contains('.') => read_confined(root, "index.html"),
+        None if !rel.rsplit('/').next().unwrap_or("").contains('.') => {
+            read_confined(root, "index.html")
+        }
         None => R::empty(404),
     }
 }
@@ -100,7 +127,13 @@ fn read_file(path: &Path) -> R {
 }
 
 fn content_type(path: &Path) -> &'static str {
-    match path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase().as_str() {
+    match path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase()
+        .as_str()
+    {
         "html" | "htm" => "text/html; charset=utf-8",
         "js" | "mjs" => "text/javascript; charset=utf-8",
         "css" => "text/css; charset=utf-8",
@@ -176,9 +209,16 @@ impl Core {
                     panic!("apidoc: ui = UiMode::Vue requires ui_path pointing at the packaged Vue UI build")
                 });
                 let root = std::fs::canonicalize(path).unwrap_or_else(|e| {
-                    panic!("apidoc: ui_path `{}` is not accessible: {e}", path.display())
+                    panic!(
+                        "apidoc: ui_path `{}` is not accessible: {e}",
+                        path.display()
+                    )
                 });
-                assert!(root.is_dir(), "apidoc: ui_path `{}` is not a directory", root.display());
+                assert!(
+                    root.is_dir(),
+                    "apidoc: ui_path `{}` is not a directory",
+                    root.display()
+                );
                 assert!(
                     resolve_under(&root, "index.html").is_some(),
                     "apidoc: ui_path `{}` has no index.html; point it at the apidoc-ui build (dist/uic1-ui contents)",
@@ -206,8 +246,11 @@ impl Core {
         let ts = Bytes::from(export::typescript::render(&doc));
         // info.version：显式配了 ApidocConfig.version 就用它（被文档化的 API 版本），
         // 否则回落到 apidoc-rust 自身的包版本
-        let api_version =
-            doc.config.version.clone().unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string());
+        let api_version = doc
+            .config
+            .version
+            .clone()
+            .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string());
         let sw = Bytes::from(
             serde_json::to_string(&export::swagger::render(&doc, &api_version))
                 .expect("swagger must serialize"),
@@ -223,7 +266,10 @@ impl Core {
         // 而不是等到第一个登录/分享请求才 panic（OnceLock 失败后每次都会再 panic）
         if let Some(cfg) = auth_cfg.as_ref() {
             auth::warm_secret_key(cfg);
-        } else if apps.iter().any(|a| a.password.as_deref().is_some_and(|p| !p.is_empty())) {
+        } else if apps
+            .iter()
+            .any(|a| a.password.as_deref().is_some_and(|p| !p.is_empty()))
+        {
             auth::warm_secret_key(&AuthConfig::default());
         }
         // P0 服务端调试：零值归一 + fail-closed 校验。开启代理必须已有全局鉴权，
@@ -239,7 +285,9 @@ impl Core {
             d
         });
         if debug_cfg.as_ref().is_some_and(|d| d.enable_server_side) {
-            let global_auth = auth_cfg.as_ref().is_some_and(|a| a.enable && !a.password.is_empty());
+            let global_auth = auth_cfg
+                .as_ref()
+                .is_some_and(|a| a.enable && !a.password.is_empty());
             assert!(
                 global_auth,
                 "apidoc: DebugConfig.enable_server_side requires AuthConfig {{ enable: true, password: non-empty }}"
@@ -257,7 +305,9 @@ impl Core {
         let mut generated: HashMap<String, Bytes> = HashMap::new();
         for name in names {
             if let Some(tpl) = codegen::find(name, &doc.config.codegen) {
-                generated.entry(name.to_string()).or_insert_with(|| Bytes::from(codegen::render(tpl, &doc)));
+                generated
+                    .entry(name.to_string())
+                    .or_insert_with(|| Bytes::from(codegen::render(tpl, &doc)));
             }
         }
         // P6 webhook：配置在构建期归一（上限/重复 id/空 secret 告警），请求期只读写缓冲。
@@ -385,7 +435,11 @@ impl Core {
         }
         let url = q.get("url").map(String::as_str).unwrap_or("");
         let method = q.get("method").map(String::as_str).unwrap_or("");
-        match self.mock_bodies.get(url).and_then(|by_method| by_method.get(method)) {
+        match self
+            .mock_bodies
+            .get(url)
+            .and_then(|by_method| by_method.get(method))
+        {
             Some(body) => R::new(200, "application/json", body.clone()),
             None => R::new(404, "application/json", r#"{"error":"endpoint not found"}"#),
         }
@@ -495,12 +549,7 @@ impl Core {
     }
 
     /// POST /apidoc/webhook/{id}：公开写入端点，HMAC/大小/限流由 WebhookRegistry 判定。
-    pub fn webhook_capture(
-        &self,
-        id: &str,
-        headers: &BTreeMap<String, String>,
-        body: &[u8],
-    ) -> R {
+    pub fn webhook_capture(&self, id: &str, headers: &BTreeMap<String, String>, body: &[u8]) -> R {
         let signature = headers.get("x-apidoc-signature").map(String::as_str);
         let (status, body) = self.webhooks.post(id, signature, headers, body);
         R::new(status, "application/json", body)
@@ -549,8 +598,12 @@ impl Core {
             return R::empty(400);
         }
         let method = q.get("method").map(String::as_str).unwrap_or("GET");
-        let ep =
-            url.and_then(|u| self.doc.endpoints.iter().find(|e| e.url == u && e.method == method));
+        let ep = url.and_then(|u| {
+            self.doc
+                .endpoints
+                .iter()
+                .find(|e| e.url == u && e.method == method)
+        });
         let token = share::token_for(self.auth_cfg.as_ref(), &self.apps, app_key);
         let base = q.get("base").map(String::as_str).unwrap_or("");
         let body = serde_json::json!({
@@ -606,9 +659,20 @@ mod tests {
         let app_token = auth_token("app-pw", cfg);
         let global_token = auth_token("global-pw", cfg);
 
-        assert!(!core.guard_global(&app_token), "app token must not pass global guard");
-        assert!(core.guard_global(&global_token), "global token must pass global guard");
+        assert!(
+            !core.guard_global(&app_token),
+            "app token must not pass global guard"
+        );
+        assert!(
+            core.guard_global(&global_token),
+            "global token must pass global guard"
+        );
         // 同一枚 app token 在应用作用域守卫里仍有效（证明拒绝来自全局绑定而非坏令牌）
-        assert!(auth::auth_guard_ok(&app_token, Some("A"), core.auth_config(), core.app_configs()));
+        assert!(auth::auth_guard_ok(
+            &app_token,
+            Some("A"),
+            core.auth_config(),
+            core.app_configs()
+        ));
     }
 }

@@ -17,7 +17,10 @@ impl<'a> Dec<'a> {
 
     pub(crate) fn take(&mut self, len: usize) -> Result<&'a [u8], String> {
         let end = self.pos.checked_add(len).ok_or("opcua length overflow")?;
-        let bytes = self.data.get(self.pos..end).ok_or("truncated opcua message")?;
+        let bytes = self
+            .data
+            .get(self.pos..end)
+            .ok_or("truncated opcua message")?;
         self.pos = end;
         Ok(bytes)
     }
@@ -254,7 +257,9 @@ fn skip_extension_object(dec: &mut Dec<'_>) -> Result<(), String> {
             dec.take(len.max(0) as usize)?;
             Ok(())
         }
-        other => Err(format!("unsupported opcua extension object encoding {other}")),
+        other => Err(format!(
+            "unsupported opcua extension object encoding {other}"
+        )),
     }
 }
 
@@ -333,7 +338,10 @@ mod tests {
         let mut array = vec![0x01, 0x80 | 6, 2, 0, 0, 0];
         array.extend_from_slice(&1i32.to_le_bytes());
         array.extend_from_slice(&2i32.to_le_bytes());
-        assert_eq!(decode_data_value(&mut Dec::new(&array)).unwrap(), json!([1, 2]));
+        assert_eq!(
+            decode_data_value(&mut Dec::new(&array)).unwrap(),
+            json!([1, 2])
+        );
     }
 
     #[test]

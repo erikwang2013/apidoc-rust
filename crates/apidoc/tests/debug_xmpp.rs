@@ -1,7 +1,7 @@
 #![cfg(feature = "debug-xmpp")]
 //! P3 XMPP：配置校验/guard（不连网）+ `APIDOC_XMPP_*` 门控的真实登录
-//! 测试；未设置环境变量时干净跳过。MSRV spike 结论：tokio-xmpp 4.0.0
-//! 可编译并完成 STARTTLS+SASL，无需降级。
+//! 测试；未设置环境变量时干净跳过。tokio-xmpp 6.0（STARTTLS+SASL，
+//! ring + webpki-roots），需 Rust 1.88+。
 
 use apidoc::debug::{execute, DebugRequest, Payload};
 use apidoc::DebugConfig;

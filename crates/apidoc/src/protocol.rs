@@ -44,7 +44,12 @@ const fn s(
     execution: Execution,
     http_compatible: bool,
 ) -> ProtocolSpec {
-    ProtocolSpec { kind, interaction, execution, http_compatible }
+    ProtocolSpec {
+        kind,
+        interaction,
+        execution,
+        http_compatible,
+    }
 }
 
 /// 全部规范 kind（别名由宏在编译期归一，见 apidoc-macros/src/protocols.rs）。

@@ -150,7 +150,10 @@ async fn open_session(stream: &mut TcpStream, activate_status: u32) -> Vec<u8> {
 
     let (kind, _) = read_client_message(stream).await;
     assert_eq!(kind, "OPN");
-    stream.write_all(&opn_frame(&open_channel_body())).await.unwrap();
+    stream
+        .write_all(&opn_frame(&open_channel_body()))
+        .await
+        .unwrap();
 
     let (kind, body) = read_client_message(stream).await;
     assert_eq!(kind, "MSG");
@@ -165,7 +168,10 @@ async fn open_session(stream: &mut TcpStream, activate_status: u32) -> Vec<u8> {
     assert_eq!(&body[..4], &nid(467)[..], "ActivateSession request");
     let mut response = nid(467);
     response.extend(response_header(activate_status));
-    stream.write_all(&frame(b"MSG", 1, 1, &response)).await.unwrap();
+    stream
+        .write_all(&frame(b"MSG", 1, 1, &response))
+        .await
+        .unwrap();
     body
 }
 
@@ -314,7 +320,10 @@ async fn authentication_failure_does_not_leak_password() {
     let handle = tokio::spawn(async move {
         let (mut stream, _) = listener.accept().await.unwrap();
         let body = open_session(&mut stream, 0x8021_0000).await; // BadIdentityTokenRejected
-        assert!(body.windows(7).any(|w| w == b"hunter2"), "password was sent");
+        assert!(
+            body.windows(7).any(|w| w == b"hunter2"),
+            "password was sent"
+        );
     });
 
     let err = execute(

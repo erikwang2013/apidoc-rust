@@ -53,7 +53,9 @@ fn get_user_list() {}
 fn ref_user_list() {}
 
 fn find<'a>(eps: &'a [DocEndpoint], title: &str) -> &'a DocEndpoint {
-    eps.iter().find(|e| e.title == title).expect("endpoint not found")
+    eps.iter()
+        .find(|e| e.title == title)
+        .expect("endpoint not found")
 }
 
 #[test]
@@ -119,21 +121,34 @@ fn boundary_status() {}
 #[test]
 fn new_fields_serialize_with_exact_json_names() {
     let doc = ApiDoc {
-        config: ApidocConfig { title: "t".into(), description: None, auth: None, apps: Vec::new(), ..Default::default() },
-        apps: Vec::new(), endpoints: DocRegistry::collect(),
+        config: ApidocConfig {
+            title: "t".into(),
+            description: None,
+            auth: None,
+            apps: Vec::new(),
+            ..Default::default()
+        },
+        apps: Vec::new(),
+        endpoints: DocRegistry::collect(),
     };
     let v: Value = serde_json::to_value(&doc).unwrap();
     let eps = v["endpoints"].as_array().unwrap();
     let full = eps.iter().find(|e| e["title"] == "完整新注解").unwrap();
     // headers：name/desc 直出；route_params 复用 DocParam 的 type rename
-    assert_eq!(full["headers"][0], json!({"name": "X-Token", "desc": "访问令牌"}));
+    assert_eq!(
+        full["headers"][0],
+        json!({"name": "X-Token", "desc": "访问令牌"})
+    );
     assert_eq!(full["route_params"][0]["type"], "int");
     assert!(full["route_params"][0].get("ty").is_none());
     assert_eq!(
         full["success"][0],
         json!({"code": "200", "example": "{\"code\":0,\"data\":{}}"}),
     );
-    assert_eq!(full["error"][0], json!({"code": "500", "example": "{\"code\":1,\"msg\":\"err\"}"}));
+    assert_eq!(
+        full["error"][0],
+        json!({"code": "500", "example": "{\"code\":1,\"msg\":\"err\"}"})
+    );
     assert_eq!(full["sort"], 10);
     assert_eq!(full["not_debug"], true);
     // r#ref 字段在 JSON 中的键名是 "ref"
@@ -150,16 +165,33 @@ fn new_fields_serialize_with_exact_json_names() {
 #[test]
 fn new_fields_omitted_from_json_when_default() {
     let doc = ApiDoc {
-        config: ApidocConfig { title: "t".into(), description: None, auth: None, apps: Vec::new(), ..Default::default() },
-        apps: Vec::new(), endpoints: DocRegistry::collect(),
+        config: ApidocConfig {
+            title: "t".into(),
+            description: None,
+            auth: None,
+            apps: Vec::new(),
+            ..Default::default()
+        },
+        apps: Vec::new(),
+        endpoints: DocRegistry::collect(),
     };
     let v: Value = serde_json::to_value(&doc).unwrap();
     let eps = v["endpoints"].as_array().unwrap();
     // 未使用任何新注解的 endpoint：全部新字段省略（api.json 零变化保证）
     let bare = eps.iter().find(|e| e["title"] == "参考接口").unwrap();
     for key in [
-        "group", "tags", "author", "headers", "route_params", "response_status",
-        "success", "error", "not_debug", "md", "sort", "ref",
+        "group",
+        "tags",
+        "author",
+        "headers",
+        "route_params",
+        "response_status",
+        "success",
+        "error",
+        "not_debug",
+        "md",
+        "sort",
+        "ref",
     ] {
         assert!(bare.get(key).is_none(), "unexpected key {key}");
     }
@@ -173,5 +205,8 @@ fn new_fields_omitted_from_json_when_default() {
     assert_eq!(full["not_debug"], true);
     assert_eq!(full["md"], "### 备注\n调用前需登录");
     assert_eq!(full["sort"], 10);
-    assert_eq!(eps.iter().find(|e| e["title"] == "排序权重").unwrap()["sort"], -1);
+    assert_eq!(
+        eps.iter().find(|e| e["title"] == "排序权重").unwrap()["sort"],
+        -1
+    );
 }

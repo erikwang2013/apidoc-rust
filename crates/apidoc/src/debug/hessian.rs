@@ -200,15 +200,18 @@ fn read_string(input: &mut &[u8], units: usize) -> Result<String, String> {
         };
         let bytes = input.get(consumed..consumed + len).ok_or("incomplete")?;
         let text = std::str::from_utf8(bytes).map_err(|_| "hessian: invalid UTF-8 in string")?;
-        let ch = text.chars().next().ok_or("hessian: invalid UTF-8 in string")?;
+        let ch = text
+            .chars()
+            .next()
+            .ok_or("hessian: invalid UTF-8 in string")?;
         seen += ch.len_utf16();
         consumed += len;
     }
     if seen != units {
         return Err("hessian: string length splits a surrogate pair".into());
     }
-    let text = std::str::from_utf8(&input[..consumed])
-        .map_err(|_| "hessian: invalid UTF-8 in string")?;
+    let text =
+        std::str::from_utf8(&input[..consumed]).map_err(|_| "hessian: invalid UTF-8 in string")?;
     let s = text.to_string();
     *input = &input[consumed..];
     Ok(s)

@@ -58,7 +58,11 @@ pub(super) fn parse_fields(fields_json: &str) -> Result<Vec<FieldSpec>, String> 
             parse_len(item.get("len"))?,
         )?;
         let kind = parse_kind(item.get("kind").and_then(Value::as_str).unwrap_or("ans"))?;
-        specs.push(FieldSpec { field, kind, framing });
+        specs.push(FieldSpec {
+            field,
+            kind,
+            framing,
+        });
     }
     finish_specs(specs)
 }
@@ -77,16 +81,22 @@ pub(super) fn fields_from_params(params: &[DocParam]) -> Result<Vec<FieldSpec>, 
             Some((framing, rest)) => (framing.trim(), rest.trim()),
             None => ("fixed", ty),
         };
-        let (kind, len) = split_kind_len(kind_len)
-            .map_err(|e| format!("iso8583 param `{}`: {e}", param.name))?;
+        let (kind, len) =
+            split_kind_len(kind_len).map_err(|e| format!("iso8583 param `{}`: {e}", param.name))?;
         let framing = parse_framing(framing_name, len)?;
-        specs.push(FieldSpec { field, kind, framing });
+        specs.push(FieldSpec {
+            field,
+            kind,
+            framing,
+        });
     }
     finish_specs(specs)
 }
 
 fn split_kind_len(text: &str) -> Result<(Kind, usize), String> {
-    let digits_at = text.find(|c: char| c.is_ascii_digit()).unwrap_or(text.len());
+    let digits_at = text
+        .find(|c: char| c.is_ascii_digit())
+        .unwrap_or(text.len());
     let (kind, len) = text.split_at(digits_at);
     let len: usize = len
         .parse()
@@ -101,7 +111,9 @@ fn validate_field(field: u8) -> Result<(), String> {
     if (2..=MAX_FIELD).contains(&field) {
         Ok(())
     } else {
-        Err(format!("iso8583 field {field} is out of range 2..={MAX_FIELD}"))
+        Err(format!(
+            "iso8583 field {field} is out of range 2..={MAX_FIELD}"
+        ))
     }
 }
 
@@ -114,7 +126,10 @@ fn scalar_string(value: &Value) -> Option<String> {
 
 fn parse_len(value: Option<&Value>) -> Result<usize, String> {
     let len = value
-        .and_then(|v| v.as_u64().or_else(|| v.as_str().and_then(|s| s.parse().ok())))
+        .and_then(|v| {
+            v.as_u64()
+                .or_else(|| v.as_str().and_then(|s| s.parse().ok()))
+        })
         .ok_or("iso8583 field entry requires numeric `len`")?;
     if len == 0 || len > 9999 {
         return Err(format!("iso8583 field len {len} is out of range 1..=9999"));
@@ -315,8 +330,8 @@ fn decode_field(input: &mut &[u8], spec: &FieldSpec) -> Result<Value, String> {
         Framing::Fixed(len) => len,
         framing => {
             let prefix = take(input, prefix_width(framing))?;
-            let text = std::str::from_utf8(prefix)
-                .map_err(|_| "iso8583: non-ASCII length prefix")?;
+            let text =
+                std::str::from_utf8(prefix).map_err(|_| "iso8583: non-ASCII length prefix")?;
             if !text.bytes().all(|b| b.is_ascii_digit()) {
                 return Err("iso8583: invalid length prefix".into());
             }
@@ -369,7 +384,9 @@ fn validate_mti(mti: &str) -> Result<&str, String> {
     if mti.len() == 4 && mti.bytes().all(|b| b.is_ascii_digit()) {
         Ok(mti)
     } else {
-        Err(format!("invalid iso8583 MTI `{mti}`; expected 4 ASCII digits"))
+        Err(format!(
+            "invalid iso8583 MTI `{mti}`; expected 4 ASCII digits"
+        ))
     }
 }
 

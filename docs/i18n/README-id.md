@@ -68,14 +68,14 @@ Pendekatan implementasi apidoc-rust:
 
 - **Ekspor empat format** (`crates/apidoc/src/export/`): markdown / typescript / swagger (OpenAPI 3.0.0) / AsyncAPI 2.6 (P6); crate inti menyediakan `export::markdown::render` / `export::typescript::render` / `export::swagger::render` / `export::asyncapi::render`
 - **Rute ekspor**: adaptor menambahkan `GET /apidoc/export?format=md|ts|swagger|asyncapi`, format tidak dikenal → 400; Content-Type: `text/markdown` / `application/typescript` / `application/json`
-- **markdown**: indeks per grup + tabel parameter + blok respons; **typescript**: menghasilkan tipe `{Name}Params` / `{Name}Result` per namespace grup, antarmuka tanpa grup masuk ke `defaultGroup` (`default` kata kunci cadangan TS); **swagger**: `info.version` mengutamakan `ApidocConfig.version` dan fallback ke versi paket Cargo (saat ini 2.2.1)
+- **markdown**: indeks per grup + tabel parameter + blok respons; **typescript**: menghasilkan tipe `{Name}Params` / `{Name}Result` per namespace grup, antarmuka tanpa grup masuk ke `defaultGroup` (`default` kata kunci cadangan TS); **swagger**: `info.version` mengutamakan `ApidocConfig.version` dan fallback ke versi paket Cargo (saat ini 2.2.2)
 - **Adaptor actix-web** (`crates/apidoc/src/actix.rs`): fungsionalitas 1:1 dengan adaptor axum — `apidoc_routes(ApidocConfig) -> Scope` memasang /apidoc, /apidoc/api.json, /apidoc/mock, /apidoc/export, `cors_layer(CorsConfig)` mengizinkan lintas-domain
 - **Berbagi UI**: UI dokumentasi (`src/ui.html`) dipindahkan ke atas ke crate inti, diekspor sebagai `pub const UI_HTML`, kedua adaptor merujuk salinan yang sama (aman saat packaging rilis)
 
 ### Sudah Diimplementasikan (M6)
 
 - **Otentikasi Kata Sandi (M6a)**: dengan `AuthConfig { enable, password, secret_key, expire }` diaktifkan, klien memanggil `POST /apidoc/auth` (body JSON `{"password": "...", "appKey": "..."}`) untuk mendapatkan token; rute data `/apidoc/api.json`, `/apidoc/export`, `/apidoc/mock` wajib menyertakan `?token=xxx`; token hilang/kedaluwarsa/salah mengembalikan 401 dan UI dokumentasi menampilkan masker kata sandi. Kata sandi dikirim di body permintaan (tidak pernah di URL, log, atau riwayat browser), dibandingkan di server dalam waktu konstan, dan tidak pernah di-hash di sisi klien. Token adalah token bertanda tangan stateless `base64url(payload).base64url(HMAC-SHA256(payload))` dengan payload `{"exp": …}`; kunci penanda tangannya diturunkan dari `secret_key` dan kredensial, sehingga mengubah kata sandi membatalkan semua token yang telah diterbitkan. Token hanya memakai karakter yang aman untuk URL sehingga langsung bisa dipakai di tautan berbagi
-- **Garis merah keamanan autentikasi**: `password` / `secret_key` tidak pernah diserialisasi; output api.json identik byte demi byte dengan saat autentikasi nonaktif; saat auth nonaktif, `/apidoc/auth` mengembalikan 404 dan rute data langsung diizinkan; saat aplikasi mengonfigurasi `password` sendiri, kata sandi aplikasi diutamakan dari kata sandi global, dan kata sandi kosong (global atau per aplikasi) selalu gagal tertutup (fail closed) baik saat penerbitan maupun verifikasi; `secret_key` secara default diganti dengan **kunci acak per proses** (token mati saat proses dimulai ulang — tidak ada kunci default publik), `expire` default 86400 detik; login gagal berulang dibalas backoff eksponensial (tanpa penalti untuk 3 kali pertama, lalu 1s → 2s → … dibatasi 60s, direset saat berhasil); setiap respons kredensial/token membawa `Cache-Control: no-store`
+- **Garis merah keamanan autentikasi**: `password` / `secret_key` tidak pernah diserialisasi; output api.json identik byte demi byte dengan saat autentikasi nonaktif; saat auth nonaktif, `/apidoc/auth` mengembalikan 404 dan rute data langsung diizinkan; saat aplikasi mengonfigurasi `password` sendiri, kata sandi aplikasi diutamakan dari kata sandi global, dan kata sandi kosong (global atau per aplikasi) selalu gagal tertutup (fail closed) baik saat penerbitan maupun verifikasi; `secret_key` secara default diganti dengan **kunci acak per proses** (token mati saat proses dimulai ulang — tidak ada kunci default publik), `expire` default 86400 detik; login gagal berulang dibalas backoff eksponensial (tanpa penalti untuk 3 kali pertama, lalu 1s → 2s → … dibatasi 10s, direset saat berhasil); setiap respons kredensial/token membawa `Cache-Control: no-store`
 - **Multi-Aplikasi Multi-Versi (M6b)**: `ApidocConfig.apps: Vec<AppConfig>` (`key` / `title` / `items` sub-versi rekursif / `password`) mengonfigurasi pohon aplikasi; `#[apidoc::app("key")]` menggantung antarmuka ke aplikasi dengan key tersebut dan antarmuka tanpa key masuk ke aplikasi default; output api.json menambah pohon `doc.apps`; muncul pemilih aplikasi/versi di bagian atas UI dan token disimpan terpisah di localStorage per appKey (aplikasi berbeda dapat memiliki kata sandi independen)
 
 ### Sudah Diimplementasikan (v2)
@@ -143,7 +143,7 @@ Selain `websocket`, eksekutor streaming belum terhubung ke sesi relay; Kafka / A
 ```
 apidoc-rust/
 ├── Cargo.toml                 # konfigurasi workspace (resolver 2)
-├── VERSION                    # versi proyek (v2.2.1)
+├── VERSION                    # versi proyek (v2.2.2)
 ├── crates/
 │   ├── apidoc/                # inti runtime (agnostik framework)
 │   │   ├── src/lib.rs         # model data + agregasi DocRegistry + api.json + UI_HTML + UiMode
@@ -304,7 +304,7 @@ GET /apidoc/export?format=asyncapi  # AsyncAPI 2.6 event/streaming spec (applica
 
 - **markdown**: cocok ditempel ke Wiki proyek / catatan rilis, mengeluarkan direktori per grup, setiap antarmuka dengan tabel parameter dan blok respons;
 - **typescript**: frontend bisa langsung ditempel sebagai definisi tipe; antarmuka tanpa group masuk ke namespace `defaultGroup` (`default` kata cadangan TS, tidak bisa dijadikan pengenal);
-- **swagger**: `info.version` diambil dari `ApidocConfig.version` (versi API yang didokumentasikan); jika tidak diisi, memakai versi paket apidoc-rust (saat ini 2.2.1); parameter path diambil dari template URL, sehingga spesifikasinya bisa langsung diimpor ke Swagger UI atau generator kode.
+- **swagger**: `info.version` diambil dari `ApidocConfig.version` (versi API yang didokumentasikan); jika tidak diisi, memakai versi paket apidoc-rust (saat ini 2.2.2); parameter path diambil dari template URL, sehingga spesifikasinya bisa langsung diimpor ke Swagger UI atau generator kode.
 - **asyncapi**: channel/operation/message untuk endpoint event seperti WebSocket, SSE, MQTT, Kafka, STOMP (AsyncAPI 2.6).
 
 ### 7. Adaptor actix-web
@@ -369,7 +369,7 @@ let doc = DocRegistry::collect_doc(ApidocConfig {
 2. Rute data `GET /apidoc/api.json`, `/apidoc/export`, `/apidoc/mock` wajib menyertakan `?token=xxx` (serta `&appKey=` bila aplikasi tertentu dipilih); token hilang/kedaluwarsa/salah mengembalikan 401, UI dokumentasi otomatis menampilkan masker kata sandi, dan setelah kata sandi dimasukkan frontend mengirimkannya langsung lewat POST untuk ditukar dengan token
 3. Token adalah `base64url(payload).base64url(HMAC-SHA256(payload))` dengan payload `{"exp": <detik unix>}`; kunci penanda tangannya adalah HMAC-SHA256(`secret_key`, kredensial), sehingga mengubah kata sandi langsung membatalkan token lama. Verifikasi membandingkan MAC dalam waktu konstan lalu memeriksa kedaluwarsa; token hanya memakai karakter yang aman untuk URL
 4. `password` / `secret_key` tidak pernah diserialisasi; output api.json identik byte demi byte dengan saat autentikasi nonaktif; saat aplikasi mengonfigurasi `password` sendiri, kata sandi aplikasi diutamakan dari kata sandi global, dan kata sandi kosong (global atau per aplikasi) selalu gagal tertutup (fail closed)
-5. Login gagal berulang dibalas backoff eksponensial (tanpa penalti untuk 3 kali pertama, lalu 1s → 2s → … dibatasi 60s, direset saat berhasil); respons kredensial/token membawa `Cache-Control: no-store`
+5. Login gagal berulang dibalas backoff eksponensial (tanpa penalti untuk 3 kali pertama, lalu 1s → 2s → … dibatasi 10s, direset saat berhasil); respons kredensial/token membawa `Cache-Control: no-store`
 
 ### 9. Multi-Aplikasi Multi-Versi (M6b)
 

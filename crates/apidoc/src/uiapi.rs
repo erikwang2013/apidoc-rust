@@ -181,7 +181,11 @@ fn host_for(hosts: &BTreeMap<String, String>, fallback: &str, app_key: &str) -> 
 
 /// 端点所属应用 key：未标注 app 的端点属于默认应用。
 fn endpoint_app_key(ep: &DocEndpoint) -> &str {
-    if ep.app_key.is_empty() { "default" } else { ep.app_key.as_str() }
+    if ep.app_key.is_empty() {
+        "default"
+    } else {
+        ep.app_key.as_str()
+    }
 }
 
 fn endpoint_id(ep: &DocEndpoint) -> String {
@@ -286,10 +290,36 @@ fn executor_compiled(kind: &str) -> bool {
 
 fn relay_protocols() -> Vec<&'static str> {
     [
-        "http", "http2", "http3", "websocket", "grpc", "thrift", "dubbo",
-        "hessian", "iso8583", "mqtt", "stomp", "amqp", "kafka", "xmpp", "tcp", "udp", "raw",
-        "unix", "coap", "lwm2m", "modbus", "dnp3", "iec104", "bacnet", "opcua", "rtp", "rtcp",
-        "rtsp", "sip", "rtmp",
+        "http",
+        "http2",
+        "http3",
+        "websocket",
+        "grpc",
+        "thrift",
+        "dubbo",
+        "hessian",
+        "iso8583",
+        "mqtt",
+        "stomp",
+        "amqp",
+        "kafka",
+        "xmpp",
+        "tcp",
+        "udp",
+        "raw",
+        "unix",
+        "coap",
+        "lwm2m",
+        "modbus",
+        "dnp3",
+        "iec104",
+        "bacnet",
+        "opcua",
+        "rtp",
+        "rtcp",
+        "rtsp",
+        "sip",
+        "rtmp",
     ]
     .into_iter()
     .filter(|kind| executor_compiled(kind))
@@ -444,7 +474,11 @@ pub fn menus(core: &Core, body: &[u8], token: &str) -> R {
             .iter()
             .map(|ep| {
                 tags.extend(ep.tags.iter().cloned());
-                let url = if ep.url.is_empty() { channel_address(ep) } else { ep.url.clone() };
+                let url = if ep.url.is_empty() {
+                    channel_address(ep)
+                } else {
+                    ep.url.clone()
+                };
                 let mut item = json!({
                     "name": ep.title,
                     "title": ep.title,
@@ -1289,8 +1323,7 @@ pub fn render_code_template(core: &Core, body: &[u8], token: &str) -> R {
         .iter()
         .filter(|ep| input.app_key.is_empty() || endpoint_app_key(ep) == input.app_key)
         .filter(|ep| {
-            input.selected.is_empty()
-                || input.selected.iter().any(|id| id == &endpoint_id(ep))
+            input.selected.is_empty() || input.selected.iter().any(|id| id == &endpoint_id(ep))
         })
         .collect();
     let code = crate::codegen::render_selected(template, core.doc(), &endpoints);
@@ -1396,9 +1429,7 @@ fn export_nodes(
             let endpoints: Vec<Value> = app
                 .endpoints
                 .iter()
-                .filter(|ep| {
-                    share.is_none_or(|s| s.api_allowed(&app.key, &endpoint_id(ep)))
-                })
+                .filter(|ep| share.is_none_or(|s| s.api_allowed(&app.key, &endpoint_id(ep))))
                 .map(|ep| detail_data(core, ep, &app.key))
                 .collect();
             if share.is_some() && endpoints.is_empty() {
@@ -1428,8 +1459,14 @@ mod tests {
             ("A".to_string(), "https://a.example".to_string()),
             ("empty".to_string(), String::new()),
         ]);
-        assert_eq!(host_for(&hosts, "https://fallback.example", "A"), "https://a.example");
-        assert_eq!(host_for(&hosts, "https://fallback.example", "B"), "https://fallback.example");
+        assert_eq!(
+            host_for(&hosts, "https://fallback.example", "A"),
+            "https://a.example"
+        );
+        assert_eq!(
+            host_for(&hosts, "https://fallback.example", "B"),
+            "https://fallback.example"
+        );
         assert_eq!(
             host_for(&hosts, "https://fallback.example", "empty"),
             "https://fallback.example"

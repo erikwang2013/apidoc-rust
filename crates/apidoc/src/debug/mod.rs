@@ -4,60 +4,60 @@
 //! 每种协议族一个子模块，按 feature gate 编译。安全边界在 `guard`：默认拒绝
 //! 内网/回环/链路本地，DNS 解析后逐 IP 校验并固定连接地址。
 
-mod guard;
-mod http;
-#[cfg(feature = "debug-session")]
-pub(crate) mod session;
-#[cfg(feature = "debug-session")]
-mod ws_client;
-#[cfg(feature = "debug-sockets")]
-mod sockets;
-#[cfg(feature = "debug-grpc")]
-mod grpc;
-#[cfg(feature = "debug-thrift")]
-pub mod thrift;
-#[cfg(feature = "debug-dubbo")]
-pub mod hessian;
-#[cfg(feature = "debug-dubbo")]
-mod dubbo;
-#[cfg(feature = "debug-iso8583")]
-pub mod iso8583;
-#[cfg(feature = "debug-mqtt")]
-mod mqtt;
 #[cfg(feature = "debug-amqp")]
 mod amqp;
-#[cfg(feature = "debug-kafka")]
-mod kafka;
-#[cfg(feature = "debug-xmpp")]
-mod xmpp;
-#[cfg(feature = "debug-sockets")]
-mod stomp;
+#[cfg(feature = "debug-industrial")]
+mod bacnet;
 #[cfg(feature = "debug-coap")]
 mod coap;
+#[cfg(feature = "debug-industrial")]
+mod dnp3;
+#[cfg(feature = "debug-dubbo")]
+mod dubbo;
+#[cfg(feature = "debug-grpc")]
+mod grpc;
+mod guard;
+#[cfg(feature = "debug-dubbo")]
+pub mod hessian;
+mod http;
+#[cfg(feature = "debug-http3")]
+pub mod http3;
+#[cfg(feature = "debug-industrial")]
+mod iec104;
+#[cfg(feature = "debug-iso8583")]
+pub mod iso8583;
+#[cfg(feature = "debug-kafka")]
+mod kafka;
 #[cfg(feature = "debug-coap")]
 mod lwm2m;
 #[cfg(feature = "debug-industrial")]
 mod modbus;
-#[cfg(feature = "debug-industrial")]
-mod dnp3;
-#[cfg(feature = "debug-industrial")]
-mod iec104;
-#[cfg(feature = "debug-industrial")]
-mod bacnet;
+#[cfg(feature = "debug-mqtt")]
+mod mqtt;
 #[cfg(feature = "debug-industrial")]
 mod opcua;
 #[cfg(feature = "debug-media")]
-pub mod rtp;
-#[cfg(feature = "debug-media")]
 pub mod rtcp;
 #[cfg(feature = "debug-media")]
+pub mod rtmp;
+#[cfg(feature = "debug-media")]
+pub mod rtp;
+#[cfg(feature = "debug-media")]
 pub mod rtsp;
+#[cfg(feature = "debug-session")]
+pub(crate) mod session;
 #[cfg(feature = "debug-media")]
 pub mod sip;
-#[cfg(feature = "debug-media")]
-pub mod rtmp;
-#[cfg(feature = "debug-http3")]
-pub mod http3;
+#[cfg(feature = "debug-sockets")]
+mod sockets;
+#[cfg(feature = "debug-sockets")]
+mod stomp;
+#[cfg(feature = "debug-thrift")]
+pub mod thrift;
+#[cfg(feature = "debug-session")]
+mod ws_client;
+#[cfg(feature = "debug-xmpp")]
+mod xmpp;
 
 use crate::{DebugConfig, DocEndpoint};
 use base64::Engine;
@@ -108,14 +108,19 @@ impl Payload {
             "base64" => base64::engine::general_purpose::STANDARD
                 .decode(self.data.trim())
                 .map_err(|e| format!("invalid base64 body: {e}")),
-            other => Err(format!("unsupported body encoding `{other}`; use utf8, hex or base64")),
+            other => Err(format!(
+                "unsupported body encoding `{other}`; use utf8, hex or base64"
+            )),
         }
     }
 
     /// UTF-8 合法时原样返回，否则 base64（响应体可能是任意字节）。
     pub fn from_bytes(bytes: &[u8]) -> Payload {
         match std::str::from_utf8(bytes) {
-            Ok(s) => Payload { encoding: "utf8".into(), data: s.to_string() },
+            Ok(s) => Payload {
+                encoding: "utf8".into(),
+                data: s.to_string(),
+            },
             Err(_) => Payload {
                 encoding: "base64".into(),
                 data: base64::engine::general_purpose::STANDARD.encode(bytes),
@@ -195,8 +200,8 @@ pub async fn execute(
 ) -> Result<DebugResponse, String> {
     let _ = ep;
     match req.kind.as_str() {
-        "http" | "http2" | "http-binary" | "soap" | "graphql" | "jsonrpc" | "xmlrpc"
-        | "odata" | "mcp" | "a2a" | "webhook" => http::execute(cfg, req).await,
+        "http" | "http2" | "http-binary" | "soap" | "graphql" | "jsonrpc" | "xmlrpc" | "odata"
+        | "mcp" | "a2a" | "webhook" => http::execute(cfg, req).await,
         #[cfg(feature = "debug-sockets")]
         "tcp" | "udp" | "raw" | "unix" => sockets::execute(cfg, req).await,
         #[cfg(feature = "debug-grpc")]
@@ -243,7 +248,9 @@ pub async fn execute(
         "rtmp" => rtmp::execute(cfg, req).await,
         #[cfg(feature = "debug-http3")]
         "http3" => http3::execute(cfg, req).await,
-        other => Err(format!("protocol `{other}` has no server executor in this build")),
+        other => Err(format!(
+            "protocol `{other}` has no server executor in this build"
+        )),
     }
 }
 
@@ -258,6 +265,8 @@ pub(crate) async fn stream_dispatch(
     let _ = ep;
     match req.kind.as_str() {
         "websocket" | "ws-binary" => ws_client::connect_stream(cfg, req, frames).await,
-        other => Err(format!("protocol `{other}` has no streaming executor in this build")),
+        other => Err(format!(
+            "protocol `{other}` has no streaming executor in this build"
+        )),
     }
 }

@@ -77,9 +77,7 @@ impl Record {
         match self.kind.as_str() {
             "all" => true,
             "app" => self.app_allowed(app_key),
-            "api" => {
-                self.app_allowed(app_key) && self.api_keys.iter().any(|k| k == menu_key)
-            }
+            "api" => self.app_allowed(app_key) && self.api_keys.iter().any(|k| k == menu_key),
             _ => false,
         }
     }
@@ -108,10 +106,8 @@ pub fn find(key: &str) -> Result<Record, Error> {
     if !valid_key(key) {
         return Err(Error::NotFound);
     }
-    with_store(|records| {
-        Ok((records.iter().find(|r| r.key == key).cloned(), false))
-    })?
-    .ok_or(Error::NotFound)
+    with_store(|records| Ok((records.iter().find(|r| r.key == key).cloned(), false)))?
+        .ok_or(Error::NotFound)
 }
 
 /// `page_index` 从 1 开始（UI 语义）；记录按创建时间倒序。
@@ -119,7 +115,10 @@ pub fn list(page_index: u64) -> Result<(Vec<Record>, usize), Error> {
     let mut records = with_store(|records| Ok((records.clone(), false)))?;
     records.sort_by(|a, b| b.created.cmp(&a.created).then_with(|| a.key.cmp(&b.key)));
     let total = records.len();
-    let start = page_index.max(1).saturating_sub(1).saturating_mul(PAGE_SIZE as u64);
+    let start = page_index
+        .max(1)
+        .saturating_sub(1)
+        .saturating_mul(PAGE_SIZE as u64);
     let data = records
         .into_iter()
         .skip(start.try_into().unwrap_or(usize::MAX))
@@ -163,7 +162,10 @@ pub fn add(input: &NewShare) -> Result<(), Error> {
     }
 
     with_store(|records| {
-        if let Some(record) = records.iter_mut().find(|r| !input.key.is_empty() && r.key == input.key) {
+        if let Some(record) = records
+            .iter_mut()
+            .find(|r| !input.key.is_empty() && r.key == input.key)
+        {
             record.name = input.name.clone();
             record.kind = input.kind.clone();
             record.app_keys = input.app_keys.clone();
@@ -308,9 +310,7 @@ fn store_path() -> PathBuf {
 }
 
 /// 在进程内互斥下读-改-写；`dirty` 为 true 时原子落盘。
-fn with_store<T>(
-    f: impl FnOnce(&mut Vec<Record>) -> Result<(T, bool), Error>,
-) -> Result<T, Error> {
+fn with_store<T>(f: impl FnOnce(&mut Vec<Record>) -> Result<(T, bool), Error>) -> Result<T, Error> {
     let _guard = lock().lock().unwrap_or_else(|e| e.into_inner());
     let path = store_path();
     let mut records = read_records(&path)?;
@@ -325,7 +325,10 @@ fn read_records(path: &Path) -> Result<Vec<Record>, Error> {
     match std::fs::read(path) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| {
             // 损坏时不静默清空：下一次写会把旧记录永久覆盖。
-            eprintln!("apidoc: share store {} is invalid JSON: {e}", path.display());
+            eprintln!(
+                "apidoc: share store {} is invalid JSON: {e}",
+                path.display()
+            );
             Error::Store
         }),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
@@ -443,11 +446,17 @@ mod tests {
 
     #[test]
     fn share_token_is_bound_to_record_secret() {
-        let cfg = auth::AuthConfig { secret_key: "k".into(), ..Default::default() };
+        let cfg = auth::AuthConfig {
+            secret_key: "k".into(),
+            ..Default::default()
+        };
         let r = record("all");
         let token = issue_token(&r, &cfg);
         assert!(check_token(&r, &token, &cfg));
-        let other = Record { secret: "other".into(), ..r.clone() };
+        let other = Record {
+            secret: "other".into(),
+            ..r.clone()
+        };
         assert!(!check_token(&other, &token, &cfg));
         assert!(!check_token(&r, "", &cfg));
     }

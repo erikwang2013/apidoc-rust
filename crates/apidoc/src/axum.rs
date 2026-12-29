@@ -29,8 +29,9 @@ pub fn cors_layer(config: CorsConfig) -> CorsLayer {
         AllowOrigin::any()
     } else {
         AllowOrigin::list(config.allow_origins.into_iter().map(|o| {
-            HeaderValue::from_str(&o)
-                .unwrap_or_else(|_| panic!("apidoc: invalid origin `{o}` in CorsConfig.allow_origins"))
+            HeaderValue::from_str(&o).unwrap_or_else(|_| {
+                panic!("apidoc: invalid origin `{o}` in CorsConfig.allow_origins")
+            })
         }))
     };
     // expose_headers(Any) 与 actix 侧对齐：actix-cors 默认把所有响应头放进
@@ -55,7 +56,10 @@ pub fn apidoc_routes(config: ApidocConfig) -> Router {
     let router = Router::new()
         // UI 页与宠物图标不设守卫（见 route_core::UI/PET）。
         .route("/apidoc", get(ui_root))
-        .route("/apidoc/pet.svg", get(|| async { response(route_core::PET) }))
+        .route(
+            "/apidoc/pet.svg",
+            get(|| async { response(route_core::PET) }),
+        )
         // 登录用 POST：密码走 body，不进 URL/日志（GET 的 ?password= 已废弃）
         .route("/apidoc/auth", post(auth))
         // 以下数据路由均经 route_core 守卫，失败 401 DENIED_BODY
@@ -107,7 +111,10 @@ pub fn apidoc_routes(config: ApidocConfig) -> Router {
         )
         .route("/apidoc/ui/v1/cache/clear", post(ui_cache_clear))
         .route("/apidoc/ui/v1/cache/warm", post(ui_cache_warm))
-        .route("/apidoc/ui/v1/renderCodeTemplate", post(ui_render_code_template))
+        .route(
+            "/apidoc/ui/v1/renderCodeTemplate",
+            post(ui_render_code_template),
+        )
         .route("/apidoc/ui/v1/exportAllData", post(ui_export_all_data));
     // P2 长连接会话桥：仅在 feature 开启时注册。
     #[cfg(feature = "debug-session")]
@@ -225,7 +232,11 @@ async fn ui_get_api_share_list(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    response(crate::uiapi::get_api_share_list(&core, &body, &bearer(&headers)))
+    response(crate::uiapi::get_api_share_list(
+        &core,
+        &body,
+        &bearer(&headers),
+    ))
 }
 
 async fn ui_get_api_share_detail(
@@ -233,7 +244,11 @@ async fn ui_get_api_share_detail(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    response(crate::uiapi::get_api_share_detail(&core, &body, &bearer(&headers)))
+    response(crate::uiapi::get_api_share_detail(
+        &core,
+        &body,
+        &bearer(&headers),
+    ))
 }
 
 async fn ui_delete_api_share(
@@ -241,7 +256,11 @@ async fn ui_delete_api_share(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    response(crate::uiapi::delete_api_share(&core, &body, &bearer(&headers)))
+    response(crate::uiapi::delete_api_share(
+        &core,
+        &body,
+        &bearer(&headers),
+    ))
 }
 
 async fn ui_handle_api_share_action(
@@ -249,7 +268,11 @@ async fn ui_handle_api_share_action(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    response(crate::uiapi::handle_api_share_action(&core, &body, &bearer(&headers)))
+    response(crate::uiapi::handle_api_share_action(
+        &core,
+        &body,
+        &bearer(&headers),
+    ))
 }
 
 async fn ui_cache_clear(State(core): State<Arc<Core>>, headers: HeaderMap) -> Response {
@@ -265,7 +288,11 @@ async fn ui_render_code_template(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    response(crate::uiapi::render_code_template(&core, &body, &bearer(&headers)))
+    response(crate::uiapi::render_code_template(
+        &core,
+        &body,
+        &bearer(&headers),
+    ))
 }
 
 async fn ui_export_all_data(
@@ -273,7 +300,11 @@ async fn ui_export_all_data(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    response(crate::uiapi::export_all_data(&core, &body, &bearer(&headers)))
+    response(crate::uiapi::export_all_data(
+        &core,
+        &body,
+        &bearer(&headers),
+    ))
 }
 
 // 各 handler 一行转发 core：判定与渲染在 route_core（两框架共享同一实现）。
@@ -281,11 +312,17 @@ async fn auth(State(core): State<Arc<Core>>, body: Bytes) -> Response {
     response(core.auth(&body))
 }
 
-async fn api_json(State(core): State<Arc<Core>>, Query(q): Query<HashMap<String, String>>) -> Response {
+async fn api_json(
+    State(core): State<Arc<Core>>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Response {
     response(core.api_json(&q))
 }
 
-async fn export(State(core): State<Arc<Core>>, Query(q): Query<HashMap<String, String>>) -> Response {
+async fn export(
+    State(core): State<Arc<Core>>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Response {
     response(core.export(&q))
 }
 
@@ -293,11 +330,17 @@ async fn mock(State(core): State<Arc<Core>>, Query(q): Query<HashMap<String, Str
     response(core.mock(&q))
 }
 
-async fn share(State(core): State<Arc<Core>>, Query(q): Query<HashMap<String, String>>) -> Response {
+async fn share(
+    State(core): State<Arc<Core>>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Response {
     response(core.share(&q))
 }
 
-async fn generate(State(core): State<Arc<Core>>, Query(q): Query<HashMap<String, String>>) -> Response {
+async fn generate(
+    State(core): State<Arc<Core>>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Response {
     response(core.generate(&q))
 }
 
@@ -338,7 +381,10 @@ fn header_map(headers: &HeaderMap) -> BTreeMap<String, String> {
     headers
         .iter()
         .filter_map(|(k, v)| {
-            Some((k.as_str().to_ascii_lowercase(), v.to_str().ok()?.to_string()))
+            Some((
+                k.as_str().to_ascii_lowercase(),
+                v.to_str().ok()?.to_string(),
+            ))
         })
         .collect()
 }
@@ -396,12 +442,15 @@ fn response(r: R) -> Response {
     let mut res = Response::new(Body::from(r.body));
     *res.status_mut() = StatusCode::from_u16(r.status).expect("valid status");
     if let Some(ct) = r.ct {
-        res.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static(ct));
+        res.headers_mut()
+            .insert(header::CONTENT_TYPE, HeaderValue::from_static(ct));
     }
     if let Some(location) = r.location {
-        res.headers_mut().insert(header::LOCATION, HeaderValue::from_static(location));
+        res.headers_mut()
+            .insert(header::LOCATION, HeaderValue::from_static(location));
     }
     // 这些响应里带着 /apidoc/auth 的凭据与 token，任何一层缓存都不该留存
-    res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    res.headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     res
 }

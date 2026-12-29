@@ -62,12 +62,23 @@ async fn send(app: &axum::Router, path: &str, body: Value, token: &str) -> (Stat
         .await
         .unwrap();
     let status = response.status();
-    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
-    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
 }
 
 async fn first_menu_key(app: &axum::Router, app_key: &str, token: &str) -> String {
-    let (status, menus) = send(app, "/apidoc/ui/v1/menus", json!({"appKey": app_key}), token).await;
+    let (status, menus) = send(
+        app,
+        "/apidoc/ui/v1/menus",
+        json!({"appKey": app_key}),
+        token,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK, "{menus}");
     menus["data"]["data"][0]["children"][0]["menuKey"]
         .as_str()
@@ -75,7 +86,12 @@ async fn first_menu_key(app: &axum::Router, app_key: &str, token: &str) -> Strin
         .to_string()
 }
 
-async fn render(app: &axum::Router, app_key: &str, selected: Value, token: &str) -> (StatusCode, String) {
+async fn render(
+    app: &axum::Router,
+    app_key: &str,
+    selected: Value,
+    token: &str,
+) -> (StatusCode, String) {
     let (status, body) = send(
         app,
         "/apidoc/ui/v1/renderCodeTemplate",
@@ -83,7 +99,10 @@ async fn render(app: &axum::Router, app_key: &str, selected: Value, token: &str)
         token,
     )
     .await;
-    (status, body["data"]["code"].as_str().unwrap_or("").to_string())
+    (
+        status,
+        body["data"]["code"].as_str().unwrap_or("").to_string(),
+    )
 }
 
 #[tokio::test]
@@ -105,17 +124,26 @@ async fn render_template_never_reaches_other_apps_endpoints() {
     // Cross-app selection: app A token + appKey A + B's endpoint id → B is ignored.
     let (status, code) = render(&app, "A", json!([b_id]), token_a).await;
     assert_eq!(status, StatusCode::OK);
-    assert!(!code.contains("Public B"), "cross-app endpoint leaked: {code}");
+    assert!(
+        !code.contains("Public B"),
+        "cross-app endpoint leaked: {code}"
+    );
 
     // Empty selection = all endpoints of the guarded app, not the whole document.
     let (status, code) = render(&app, "A", json!([]), token_a).await;
     assert_eq!(status, StatusCode::OK);
     assert!(code.contains("Secret A"), "{code}");
-    assert!(!code.contains("Public B"), "empty selection leaked app B: {code}");
+    assert!(
+        !code.contains("Public B"),
+        "empty selection leaked app B: {code}"
+    );
 
     // Mixed selection keeps only the in-app endpoint.
     let (status, code) = render(&app, "A", json!([a_id, b_id]), token_a).await;
     assert_eq!(status, StatusCode::OK, "{code}");
     assert!(code.contains("Secret A"), "{code}");
-    assert!(!code.contains("Public B"), "mixed selection leaked app B: {code}");
+    assert!(
+        !code.contains("Public B"),
+        "mixed selection leaked app B: {code}"
+    );
 }

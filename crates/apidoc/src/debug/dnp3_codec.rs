@@ -138,7 +138,9 @@ pub(crate) fn parse_objects(mut data: &[u8]) -> Result<Vec<Value>, String> {
         data = after_range;
         let prefix = qualifier & 0x0F;
         if prefix > 3 {
-            return Err(format!("dnp3 size-prefix qualifier {prefix} is not supported"));
+            return Err(format!(
+                "dnp3 size-prefix qualifier {prefix} is not supported"
+            ));
         }
         if matches!((group, variation), (1, 1) | (3, 1)) {
             if prefix != 0 {
@@ -217,7 +219,11 @@ fn read_range(data: &[u8], qualifier: u8) -> Result<(u32, u32, &[u8]), String> {
             if stop < start {
                 return Err("dnp3 range stop < start".into());
             }
-            Ok((start as u32, (u32::from(stop) - u32::from(start) + 1), &data[4..]))
+            Ok((
+                start as u32,
+                (u32::from(stop) - u32::from(start) + 1),
+                &data[4..],
+            ))
         }
         2 => {
             let start = take_u32_raw(data, 0)?;
@@ -241,7 +247,8 @@ fn read_point(
     data: &mut &[u8],
     offset: u32,
 ) -> Result<(Value, Value), String> {
-    let numeric = |value: Value, flags: Option<u8>| (value, flags.map_or(Value::Null, |f| json!(f)));
+    let numeric =
+        |value: Value, flags: Option<u8>| (value, flags.map_or(Value::Null, |f| json!(f)));
     match (group, variation) {
         (1, 2) | (10, 2) => {
             let flags = take_u8(data)?;
@@ -273,7 +280,10 @@ fn read_point(
         (30, 4) | (40, 4) => Ok(numeric(json!(take_i16(data)?), None)),
         (30, 5) => {
             let flags = take_u8(data)?;
-            Ok(numeric(float_value(f64::from(take_f32(data)?)), Some(flags)))
+            Ok(numeric(
+                float_value(f64::from(take_f32(data)?)),
+                Some(flags),
+            ))
         }
         (30, 6) => {
             let flags = take_u8(data)?;
@@ -350,7 +360,9 @@ fn take_f64(data: &mut &[u8]) -> Result<f64, String> {
 }
 
 fn take_u8_raw(data: &[u8], offset: usize) -> Result<u8, String> {
-    data.get(offset).copied().ok_or_else(|| "truncated dnp3 range".into())
+    data.get(offset)
+        .copied()
+        .ok_or_else(|| "truncated dnp3 range".into())
 }
 
 fn take_u16_raw(data: &[u8], offset: usize) -> Result<u16, String> {

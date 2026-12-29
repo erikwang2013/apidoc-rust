@@ -73,7 +73,13 @@ fn app() -> axum::Router {
     })
 }
 
-async fn send(app: &axum::Router, method: &str, path: &str, body: &str, token: &str) -> (StatusCode, Value) {
+async fn send(
+    app: &axum::Router,
+    method: &str,
+    path: &str,
+    body: &str,
+    token: &str,
+) -> (StatusCode, Value) {
     let mut builder = Request::builder().method(method).uri(path);
     if !token.is_empty() {
         builder = builder.header(header::AUTHORIZATION, format!("Bearer {token}"));
@@ -84,12 +90,24 @@ async fn send(app: &axum::Router, method: &str, path: &str, body: &str, token: &
         .await
         .unwrap();
     let status = response.status();
-    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
-    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
 }
 
 async fn login(app: &axum::Router) -> String {
-    let (status, body) = send(app, "POST", "/apidoc/ui/v1/verifyAuth", r#"{"password":"pw"}"#, "").await;
+    let (status, body) = send(
+        app,
+        "POST",
+        "/apidoc/ui/v1/verifyAuth",
+        r#"{"password":"pw"}"#,
+        "",
+    )
+    .await;
     assert_eq!(status, StatusCode::OK, "{body}");
     body["data"]["token"].as_str().unwrap().to_string()
 }
@@ -104,7 +122,9 @@ async fn detail_by_url(app: &axum::Router, token: &str, url: &str) -> Value {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{menus}");
-    let children = menus["data"]["data"][0]["children"].as_array().expect("children");
+    let children = menus["data"]["data"][0]["children"]
+        .as_array()
+        .expect("children");
     let menu_key = children
         .iter()
         .find(|item| item["url"] == url)
@@ -185,7 +205,9 @@ async fn auth_menus_and_detail() {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{menus}");
-    let children = menus["data"]["data"][0]["children"].as_array().expect("children");
+    let children = menus["data"]["data"][0]["children"]
+        .as_array()
+        .expect("children");
     let http_id = children
         .iter()
         .find(|item| item["url"] == "/items")
@@ -221,7 +243,9 @@ async fn auth_menus_and_detail() {
     .await;
     assert_eq!(status, StatusCode::OK, "{ws}");
     assert_eq!(ws["data"]["debug"]["mode"], "browser-websocket");
-    assert!(ws["data"]["definitions"].as_array().is_some_and(|d| !d.is_empty()));
+    assert!(ws["data"]["definitions"]
+        .as_array()
+        .is_some_and(|d| !d.is_empty()));
 }
 
 #[tokio::test]
@@ -322,7 +346,10 @@ async fn docs_and_auth_failures() {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{menus}");
-    let id = menus["data"][0]["children"][0]["path"].as_str().unwrap().to_string();
+    let id = menus["data"][0]["children"][0]["path"]
+        .as_str()
+        .unwrap()
+        .to_string();
     let (status, doc) = send(
         &app,
         "POST",
@@ -387,7 +414,11 @@ async fn native_debug_requires_global_token() {
         "",
     )
     .await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED, "app token must not reach native debug");
+    assert_eq!(
+        status,
+        StatusCode::UNAUTHORIZED,
+        "app token must not reach native debug"
+    );
 
     // 全局令牌通过守卫后落到"服务端调试未启用"（403），证明守卫本身放行。
     let (status, _) = send(

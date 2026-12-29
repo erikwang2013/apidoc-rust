@@ -22,7 +22,11 @@ pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugRespo
         .first()
         .ok_or("target resolved to no addresses")?;
     let unit_id = opts_u16(req, "unit_id").unwrap_or(1);
-    let operation = req.opts.get("operation").map(String::as_str).unwrap_or("read_holding");
+    let operation = req
+        .opts
+        .get("operation")
+        .map(String::as_str)
+        .unwrap_or("read_holding");
     let address = opts_u16(req, "address").ok_or("modbus `address` is required")?;
     let quantity = opts_u16(req, "quantity").unwrap_or(1);
 
@@ -44,13 +48,15 @@ pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugRespo
         None
     };
     let coil_value = if operation == "write_coil" {
-        Some(parse_bool(req.opts.get("value").map(String::as_str).unwrap_or("1"))?)
+        Some(parse_bool(
+            req.opts.get("value").map(String::as_str).unwrap_or("1"),
+        )?)
     } else {
         None
     };
 
-    let unit_id = u8::try_from(unit_id)
-        .map_err(|_| "modbus unit_id must fit u8 (0-255)".to_string())?;
+    let unit_id =
+        u8::try_from(unit_id).map_err(|_| "modbus unit_id must fit u8 (0-255)".to_string())?;
     let timeout = Duration::from_millis(cfg.timeout_ms.max(1));
     let exchange = async {
         let mut ctx = tcp::connect_slave(addr, Slave(unit_id))
@@ -62,11 +68,17 @@ pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugRespo
             "read_holding" => json!(flat(ctx.read_holding_registers(address, quantity).await)?),
             "read_input" => json!(flat(ctx.read_input_registers(address, quantity).await)?),
             "write_coil" => {
-                flat(ctx.write_single_coil(address, coil_value.unwrap_or(false)).await)?;
+                flat(
+                    ctx.write_single_coil(address, coil_value.unwrap_or(false))
+                        .await,
+                )?;
                 json!([])
             }
             "write_register" => {
-                flat(ctx.write_single_register(address, register_value.unwrap_or(0)).await)?;
+                flat(
+                    ctx.write_single_register(address, register_value.unwrap_or(0))
+                        .await,
+                )?;
                 json!([])
             }
             _ => unreachable!("operation validated above"),
@@ -97,7 +109,8 @@ fn parse_target(target: &str) -> Result<(String, u16), String> {
     } else {
         format!("modbus://{target}")
     };
-    let url = reqwest::Url::parse(&with_scheme).map_err(|e| format!("invalid target `{target}`: {e}"))?;
+    let url =
+        reqwest::Url::parse(&with_scheme).map_err(|e| format!("invalid target `{target}`: {e}"))?;
     match url.scheme() {
         "modbus" | "modbus-tcp" | "tcp" => {}
         other => return Err(format!("unsupported modbus target scheme `{other}`")),
@@ -122,7 +135,9 @@ fn parse_bool(value: &str) -> Result<bool, String> {
     match value.to_ascii_lowercase().as_str() {
         "1" | "true" | "on" => Ok(true),
         "0" | "false" | "off" => Ok(false),
-        other => Err(format!("invalid coil value `{other}`; use 0/1 or true/false")),
+        other => Err(format!(
+            "invalid coil value `{other}`; use 0/1 or true/false"
+        )),
     }
 }
 
@@ -161,7 +176,10 @@ mod tests {
     #[test]
     fn target_defaults_to_502() {
         assert_eq!(parse_target("host").unwrap(), ("host".into(), 502));
-        assert_eq!(parse_target("tcp://host:1502").unwrap(), ("host".into(), 1502));
+        assert_eq!(
+            parse_target("tcp://host:1502").unwrap(),
+            ("host".into(), 1502)
+        );
         assert!(parse_target("udp://host:1").is_err());
     }
 }

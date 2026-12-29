@@ -15,17 +15,27 @@ pub struct Resp {
 
 impl Resp {
     /// header 名统一小写、值 UTF-8 lossy（仅 ASCII 参与断言，lossy 只为不 panic）。
-    pub fn new(status: u16, headers: impl IntoIterator<Item = (String, String)>, body: String) -> Self {
+    pub fn new(
+        status: u16,
+        headers: impl IntoIterator<Item = (String, String)>,
+        body: String,
+    ) -> Self {
         Self {
             status,
-            headers: headers.into_iter().map(|(k, v)| (k.to_ascii_lowercase(), v)).collect(),
+            headers: headers
+                .into_iter()
+                .map(|(k, v)| (k.to_ascii_lowercase(), v))
+                .collect(),
             body,
         }
     }
 
     /// 按小写名取头值（对比 `headers.get(header::CONTENT_TYPE)`）。
     pub fn header(&self, name: &str) -> Option<&str> {
-        self.headers.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
+        self.headers
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.as_str())
     }
 }
 

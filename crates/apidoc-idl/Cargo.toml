@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 description = "Generate apidoc annotations from .proto / .thrift IDL files"
 repository.workspace = true
+homepage.workspace = true
 readme = "README.md"
 
 [dependencies]

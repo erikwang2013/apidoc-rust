@@ -159,7 +159,11 @@ async fn server_streaming_returns_frames() {
     assert_eq!(res.frames.len(), 3, "{:?}", res.frames);
     for (i, frame) in res.frames.iter().enumerate() {
         assert_eq!(frame.dir, "in");
-        assert!(frame.data.contains(&format!("Hello stream #{i}")), "{}", frame.data);
+        assert!(
+            frame.data.contains(&format!("Hello stream #{i}")),
+            "{}",
+            frame.data
+        );
     }
 }
 

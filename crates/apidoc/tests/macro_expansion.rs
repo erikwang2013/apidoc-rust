@@ -42,7 +42,9 @@ fn bare_param() {}
 fn plain_fn() {}
 
 fn find<'a>(eps: &'a [DocEndpoint], title: &str) -> &'a DocEndpoint {
-    eps.iter().find(|e| e.title == title).expect("endpoint not found")
+    eps.iter()
+        .find(|e| e.title == title)
+        .expect("endpoint not found")
 }
 
 #[test]

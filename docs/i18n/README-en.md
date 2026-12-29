@@ -76,7 +76,7 @@ apidoc-rust's implementation approach:
 ### Implemented (M6)
 
 - **Password authentication (M6a)**: with `AuthConfig { enable, password, secret_key, expire }` enabled, the client calls `POST /apidoc/auth` (JSON body `{"password": "...", "appKey": "..."}`) to obtain a token; the data routes `/apidoc/api.json`, `/apidoc/export`, `/apidoc/mock` require `?token=xxx`, and a missing/expired/wrong token returns 401 while the docs UI shows a password overlay. The password travels in the request body (never in the URL, logs or browser history), is compared in constant time on the server, and is never hashed client-side. The token is a stateless signed token `base64url(payload).base64url(HMAC-SHA256(payload))` with payload `{"exp": …}`; its signing key is derived from `secret_key` and the credential, so changing the password invalidates every issued token. Tokens use URL-safe characters only, so they drop straight into share links
-- **Auth security red lines**: `password` / `secret_key` are never serialized — the api.json output is byte-identical to when auth is disabled; with auth disabled, `/apidoc/auth` returns 404 and data routes pass through directly; when an app config has its own password, the app password takes precedence over the global one, and an empty password (global or per-app) always fails closed on both the issuing and verifying side; `secret_key` falls back to a **random per-process key** (tokens die on restart — there is no public default key), `expire` defaults to 86400 seconds; repeated failed logins are answered with exponential backoff (no penalty for the first 3, then 1s → 2s → … capped at 60s, reset on success); every credential/token response carries `Cache-Control: no-store`
+- **Auth security red lines**: `password` / `secret_key` are never serialized — the api.json output is byte-identical to when auth is disabled; with auth disabled, `/apidoc/auth` returns 404 and data routes pass through directly; when an app config has its own password, the app password takes precedence over the global one, and an empty password (global or per-app) always fails closed on both the issuing and verifying side; `secret_key` falls back to a **random per-process key** (tokens die on restart — there is no public default key), `expire` defaults to 86400 seconds; repeated failed logins are answered with exponential backoff (no penalty for the first 3, then 1s → 2s → … capped at 10s, reset on success); every credential/token response carries `Cache-Control: no-store`
 - **Multi-app multi-version (M6b)**: `ApidocConfig.apps: Vec<AppConfig>` (`key` / `title` / recursive sub-versions in `items` / `password`) configures an app tree; `#[apidoc::app("key")]` attaches endpoints to a specific app key, endpoints without a key land in the default app; the api.json output gains the `doc.apps` tree, an app/version selector appears at the top of the UI, and tokens are stored in localStorage separately per appKey (different apps can have independent passwords)
 
 ### Implemented (v2)
@@ -144,7 +144,7 @@ Except for `websocket`, streaming executors are not wired into relay sessions ye
 ```
 apidoc-rust/
 ├── Cargo.toml                 # workspace config (resolver 2)
-├── VERSION                    # project version (v2.2.1)
+├── VERSION                    # project version (v2.2.2)
 ├── crates/
 │   ├── apidoc/                # runtime core (framework-agnostic)
 │   │   ├── src/lib.rs         # data model + DocRegistry aggregation + api.json + UI_HTML + UiMode
@@ -305,7 +305,7 @@ GET /apidoc/export?format=asyncapi  # AsyncAPI 2.6 event/streaming spec (applica
 
 - **markdown**: great for pasting into a project Wiki / release notes; outputs a catalog by group, each endpoint with parameter tables and response blocks;
 - **typescript**: the frontend can paste it directly as type definitions; ungrouped endpoints fall into the `defaultGroup` namespace (`default` is a TS reserved word and cannot be an identifier);
-- **swagger**: `info.version` is read from `ApidocConfig.version` (the documented API version), falling back to the apidoc-rust package version (currently 2.2.1); path parameters come from the URL template, so the spec imports directly into Swagger UI or code generators.
+- **swagger**: `info.version` is read from `ApidocConfig.version` (the documented API version), falling back to the apidoc-rust package version (currently 2.2.2); path parameters come from the URL template, so the spec imports directly into Swagger UI or code generators.
 - **asyncapi**: channels/operations/messages for WebSocket, SSE, MQTT, Kafka, STOMP and other event endpoints (AsyncAPI 2.6).
 
 ### 7. actix-web adapter
@@ -370,7 +370,7 @@ let doc = DocRegistry::collect_doc(ApidocConfig {
 2. The data routes `GET /apidoc/api.json`, `/apidoc/export`, `/apidoc/mock` require `?token=xxx` (also `&appKey=` when a specific app is selected); a missing/expired/wrong token returns 401, the docs UI automatically pops up the password overlay, and after entering the password the frontend POSTs it directly to exchange for a token
 3. The token is `base64url(payload).base64url(HMAC-SHA256(payload))` with payload `{"exp": <unix seconds>}`; the signing key is HMAC-SHA256(`secret_key`, credential), so changing the password invalidates old tokens immediately. Verification compares the MAC in constant time and then checks expiry; tokens use URL-safe characters only
 4. `password` / `secret_key` are never serialized — the api.json output is byte-identical to when auth is disabled; when an app config has its own `password`, the app password takes precedence over the global one, and an empty password (global or per-app) always fails closed
-5. Repeated failed logins are answered with exponential backoff (no penalty for the first 3, then 1s → 2s → … capped at 60s, cleared on success); credential/token responses carry `Cache-Control: no-store`
+5. Repeated failed logins are answered with exponential backoff (no penalty for the first 3, then 1s → 2s → … capped at 10s, cleared on success); credential/token responses carry `Cache-Control: no-store`
 
 ### 9. Multi-App & Multi-Version (M6b)
 

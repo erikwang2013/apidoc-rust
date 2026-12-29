@@ -25,7 +25,11 @@ pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugRespo
         .first()
         .ok_or("target resolved to no addresses")?;
     let duration = coap::duration_ms(cfg, req);
-    let operation = req.opts.get("operation").map(String::as_str).unwrap_or(OP_REGISTER);
+    let operation = req
+        .opts
+        .get("operation")
+        .map(String::as_str)
+        .unwrap_or(OP_REGISTER);
     let token = vec![0xA5, 0x5A];
 
     let (request, expect) = match operation {
@@ -157,7 +161,12 @@ fn resource_path(req: &DebugRequest) -> Result<String, String> {
             .map(String::as_str)
             .ok_or_else(|| format!("lwm2m {key} is required"))
     };
-    Ok(format!("/{}/{}/{}", id("object_id")?, id("instance_id")?, id("resource_id")?))
+    Ok(format!(
+        "/{}/{}/{}",
+        id("object_id")?,
+        id("instance_id")?,
+        id("resource_id")?
+    ))
 }
 
 fn payload_suffix(packet: &Packet) -> String {
@@ -187,7 +196,9 @@ fn decode_value(packet: &Packet, content_format: u32) -> Value {
             },
         },
         Ok(None) => json!(null),
-        Err(e) => json!({ "error": e, "encoding": "base64", "data": base64_encode(&packet.payload) }),
+        Err(e) => {
+            json!({ "error": e, "encoding": "base64", "data": base64_encode(&packet.payload) })
+        }
     }
 }
 
@@ -236,7 +247,9 @@ impl TlvValue {
         match self {
             TlvValue::Int(0) => Vec::new(),
             TlvValue::Int(n) if (-128..=127).contains(n) => vec![*n as u8],
-            TlvValue::Int(n) if (-32_768..=32_767).contains(n) => (*n as i16).to_be_bytes().to_vec(),
+            TlvValue::Int(n) if (-32_768..=32_767).contains(n) => {
+                (*n as i16).to_be_bytes().to_vec()
+            }
             TlvValue::Int(n) if (i32::MIN as i64..=i32::MAX as i64).contains(n) => {
                 (*n as i32).to_be_bytes().to_vec()
             }
@@ -275,7 +288,9 @@ fn tlv_encode_resource(id: u16, value: &TlvValue) -> Vec<u8> {
 
 /// 返回 (resource id, raw value)；空 TLV 或无法识别时 None。
 fn tlv_decode_first(data: &[u8]) -> Result<Option<(u16, Vec<u8>)>, String> {
-    let Some(&header) = data.first() else { return Ok(None) };
+    let Some(&header) = data.first() else {
+        return Ok(None);
+    };
     let kind = header >> 6;
     if kind != 0b11 {
         return Err(format!("unsupported tlv entry type {kind:#b}"));
@@ -323,17 +338,27 @@ mod tests {
     fn integer_encodes_zero_one_and_two_bytes() {
         // value 0 -> 空值；5 -> 1 字节；300 -> 2 字节。
         assert_eq!(tlv_encode_resource(0, &TlvValue::Int(0)), vec![0xC0, 0x00]);
-        assert_eq!(tlv_encode_resource(0, &TlvValue::Int(5)), vec![0xC1, 0x00, 0x05]);
+        assert_eq!(
+            tlv_encode_resource(0, &TlvValue::Int(5)),
+            vec![0xC1, 0x00, 0x05]
+        );
         assert_eq!(
             tlv_encode_resource(0, &TlvValue::Int(300)),
             vec![0xC2, 0x00, 0x01, 0x2C]
         );
-        assert_eq!(tlv_encode_resource(300, &TlvValue::Bool(true)), vec![0xE1, 0x01, 0x2C, 0x01]);
+        assert_eq!(
+            tlv_encode_resource(300, &TlvValue::Bool(true)),
+            vec![0xE1, 0x01, 0x2C, 0x01]
+        );
     }
 
     #[test]
     fn tlv_roundtrip_values() {
-        for value in [TlvValue::Int(-70000), TlvValue::Bool(false), TlvValue::Str("hi".into())] {
+        for value in [
+            TlvValue::Int(-70000),
+            TlvValue::Bool(false),
+            TlvValue::Str("hi".into()),
+        ] {
             let encoded = tlv_encode_resource(7, &value);
             let (id, raw) = tlv_decode_first(&encoded).unwrap().unwrap();
             assert_eq!(id, 7);

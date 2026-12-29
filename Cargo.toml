@@ -3,10 +3,13 @@ resolver = "2"
 members = ["crates/apidoc", "crates/apidoc-macros", "crates/apidoc-test-fixtures", "crates/apidoc-idl"]
 
 [workspace.package]
-version = "2.2.1"
+version = "2.2.2"
+homepage = "https://apidoc.erik.xyz"
 edition = "2021"
-# 实际门槛：宏用 Option::is_none_or（1.82 稳定）；不声明的话更旧的工具链
-# 只会从宏展开里报一堆 E0658，看不出是版本问题。
+# 默认特性门槛：宏用 Option::is_none_or（1.82 稳定）；不声明的话更旧的工具链
+# 只会从宏展开里报一堆 E0658。非默认 feature 的锁定依赖要求更高：mock/axum 需
+# Rust 1.85+（fake→uuid 1.26），debug-* 需 Rust 1.88+（reqwest→icu / hickory 0.26），
+# actix 需 Rust 1.89+（安全修复版 actix-web）。
 rust-version = "1.82"
 license = "MIT"
 description = "Rust annotation-driven API documentation framework: compile-time doc collection, web UI, export & mock"

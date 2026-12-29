@@ -34,9 +34,12 @@ async fn request(cfg: ApidocConfig, uri: String, method: &str, body: Body) -> co
     let body = to_bytes(res.into_body(), usize::MAX).await.unwrap();
     common::Resp::new(
         status.as_u16(),
-        headers
-            .iter()
-            .map(|(k, v)| (k.as_str().to_string(), String::from_utf8_lossy(v.as_bytes()).into_owned())),
+        headers.iter().map(|(k, v)| {
+            (
+                k.as_str().to_string(),
+                String::from_utf8_lossy(v.as_bytes()).into_owned(),
+            )
+        }),
         String::from_utf8(body.to_vec()).unwrap(),
     )
 }

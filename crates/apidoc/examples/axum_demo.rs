@@ -53,6 +53,8 @@ async fn main() {
         }))
         // 收紧模式演示：改为 CorsConfig { allow_origins: vec!["http://localhost:3000".into()] }
         .layer(cors_layer(CorsConfig::default()));
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:3000").await.unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:3000")
+        .await
+        .unwrap();
     axum::serve(listener, app).await.unwrap();
 }

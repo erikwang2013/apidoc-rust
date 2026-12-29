@@ -79,7 +79,11 @@ fn now() -> u64 {
 }
 
 fn effective_expire(cfg: &AuthConfig) -> u64 {
-    if cfg.expire == 0 { DEFAULT_EXPIRE } else { cfg.expire }
+    if cfg.expire == 0 {
+        DEFAULT_EXPIRE
+    } else {
+        cfg.expire
+    }
 }
 
 /// secret_key 缺省时的进程内随机密钥（首次签发/校验时生成一次）。
@@ -95,7 +99,11 @@ fn random_secret_key() -> &'static [u8] {
 }
 
 fn secret_key(cfg: &AuthConfig) -> &[u8] {
-    if cfg.secret_key.is_empty() { random_secret_key() } else { cfg.secret_key.as_bytes() }
+    if cfg.secret_key.is_empty() {
+        random_secret_key()
+    } else {
+        cfg.secret_key.as_bytes()
+    }
 }
 
 /// 由 (secret_key, 凭据) 派生的令牌签名密钥：换密码 = 换密钥 = 旧令牌全失效。
@@ -116,13 +124,19 @@ struct TokenPayload {
 /// 因此两侧必须传入同一个凭据。
 pub fn auth_token(credential: &str, cfg: &AuthConfig) -> String {
     // saturating：expire 配成 u64::MAX 时 `now + expire` 会溢出 panic（debug）/回绕成过去
-    let payload = serde_json::to_vec(&TokenPayload { exp: now().saturating_add(effective_expire(cfg)) })
-        .expect("token payload must serialize");
+    let payload = serde_json::to_vec(&TokenPayload {
+        exp: now().saturating_add(effective_expire(cfg)),
+    })
+    .expect("token payload must serialize");
     let mut mac = HmacSha256::new_from_slice(&signing_key(cfg, credential))
         .expect("HMAC accepts any key length");
     mac.update(&payload);
     let sig = mac.finalize().into_bytes();
-    format!("{}.{}", URL_SAFE_NO_PAD.encode(&payload), URL_SAFE_NO_PAD.encode(sig))
+    format!(
+        "{}.{}",
+        URL_SAFE_NO_PAD.encode(&payload),
+        URL_SAFE_NO_PAD.encode(sig)
+    )
 }
 
 /// 校验令牌：签名恒定时间比对 + 过期检查。
@@ -130,9 +144,10 @@ fn verify(token: &str, credential: &str, cfg: &AuthConfig) -> bool {
     let Some((payload_b64, sig_b64)) = token.split_once('.') else {
         return false;
     };
-    let (Ok(payload), Ok(sig)) =
-        (URL_SAFE_NO_PAD.decode(payload_b64), URL_SAFE_NO_PAD.decode(sig_b64))
-    else {
+    let (Ok(payload), Ok(sig)) = (
+        URL_SAFE_NO_PAD.decode(payload_b64),
+        URL_SAFE_NO_PAD.decode(sig_b64),
+    ) else {
         return false;
     };
     let mut mac = HmacSha256::new_from_slice(&signing_key(cfg, credential))
@@ -240,7 +255,11 @@ fn backoff_secs(fails: u64) -> u64 {
 
 /// 静默期判定（纯函数，便于单测）：距上次失败超过 [`DECAY`] 就把旧账清零。
 fn decayed(fails: u64, since_last: Duration) -> u64 {
-    if since_last > DECAY { 0 } else { fails }
+    if since_last > DECAY {
+        0
+    } else {
+        fails
+    }
 }
 
 /// 该凭据是否处于退避窗口内（窗口内不比对、不签发，连"密码对不对"都不透露）。
@@ -254,7 +273,11 @@ fn record_failure(credential: &str) {
     let mut g = buckets().lock().unwrap_or_else(|e| e.into_inner());
     let b = g
         .entry(bucket_key(credential))
-        .or_insert_with(|| FailBucket { fails: 0, last: now, until: None });
+        .or_insert_with(|| FailBucket {
+            fails: 0,
+            last: now,
+            until: None,
+        });
     b.fails = decayed(b.fails, now.duration_since(b.last)); // 静默期内没再失败，旧账一笔勾销
     b.last = now;
     b.fails += 1;
@@ -267,7 +290,10 @@ fn record_failure(credential: &str) {
 
 /// 成功即清掉该凭据的账（只清它自己：一个应用密码登录成功不该给全局密码的爆破计数清零）。
 fn record_success(credential: &str) {
-    buckets().lock().unwrap_or_else(|e| e.into_inner()).remove(&bucket_key(credential));
+    buckets()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(&bucket_key(credential));
 }
 
 // ---------- 凭据判定（唯一来源） ----------
@@ -292,7 +318,11 @@ pub(crate) fn resolve_credential<'a>(
 ) -> Credential<'a> {
     if let Some(app) = app_key.and_then(|k| crate::find_app(apps, k)) {
         if let Some(pw) = app.password.as_deref() {
-            return if pw.is_empty() { Credential::Empty(Some(&app.key)) } else { Credential::Found(pw) };
+            return if pw.is_empty() {
+                Credential::Empty(Some(&app.key))
+            } else {
+                Credential::Found(pw)
+            };
         }
     }
     if !cfg.enable {
@@ -393,9 +423,7 @@ fn warn_empty_password(app_key: &str) {
 
 fn warn_lockout(fails: u64, secs: u64) {
     warn_once(W_LOCKOUT, || {
-        eprintln!(
-            "apidoc: repeated failed logins ({fails}); backing off {secs}s between attempts"
-        );
+        eprintln!("apidoc: repeated failed logins ({fails}); backing off {secs}s between attempts");
     });
 }
 
@@ -418,7 +446,11 @@ mod tests {
         assert_eq!(backoff_secs(7), 8);
         assert_eq!(backoff_secs(8), BACKOFF_CAP_SECS);
         assert_eq!(backoff_secs(50), BACKOFF_CAP_SECS);
-        assert_eq!(backoff_secs(u64::MAX), BACKOFF_CAP_SECS, "极大值不得移位溢出");
+        assert_eq!(
+            backoff_secs(u64::MAX),
+            BACKOFF_CAP_SECS,
+            "极大值不得移位溢出"
+        );
     }
 
     // 静默期：超过 DECAY 的旧账清零，窗口内保留

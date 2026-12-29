@@ -124,7 +124,10 @@ impl WebhookRuntime {
             cfg,
             store: Mutex::new(Store::default()),
             seq: AtomicU64::new(0),
-            rate: Mutex::new(RateWindow { start: Instant::now(), count: 0 }),
+            rate: Mutex::new(RateWindow {
+                start: Instant::now(),
+                count: 0,
+            }),
         }
     }
 
@@ -155,12 +158,21 @@ impl WebhookRegistry {
                 continue;
             }
             if hooks.iter().any(|h| h.cfg.id == cfg.id) {
-                eprintln!("apidoc: duplicate webhook id `{}`, keeping the first", cfg.id);
+                eprintln!(
+                    "apidoc: duplicate webhook id `{}`, keeping the first",
+                    cfg.id
+                );
                 continue;
             }
             hooks.push(WebhookRuntime::new(cfg));
         }
-        WebhookRegistry { hooks, gate: Mutex::new(RateWindow { start: Instant::now(), count: 0 }) }
+        WebhookRegistry {
+            hooks,
+            gate: Mutex::new(RateWindow {
+                start: Instant::now(),
+                count: 0,
+            }),
+        }
     }
 
     /// Charge a write against both the per-id bucket and the registry-wide cap.
@@ -169,10 +181,16 @@ impl WebhookRegistry {
         let mut gate = self.gate.lock().unwrap_or_else(|e| e.into_inner());
         let mut window = hook.rate.lock().unwrap_or_else(|e| e.into_inner());
         if gate.start.elapsed() >= RATE_WINDOW {
-            *gate = RateWindow { start: Instant::now(), count: 0 };
+            *gate = RateWindow {
+                start: Instant::now(),
+                count: 0,
+            };
         }
         if window.start.elapsed() >= RATE_WINDOW {
-            *window = RateWindow { start: Instant::now(), count: 0 };
+            *window = RateWindow {
+                start: Instant::now(),
+                count: 0,
+            };
         }
         if gate.count >= GLOBAL_RATE_LIMIT || window.count >= RATE_LIMIT {
             return false;
@@ -201,7 +219,9 @@ impl WebhookRegistry {
         }
         if let Some(secret) = hook.cfg.secret.as_deref() {
             // HMAC-SHA256 hex is exactly 64 chars; reject longer input before allocating.
-            let Some(given) = signature.filter(|s| s.trim().len() == 64).and_then(decode_hex)
+            let Some(given) = signature
+                .filter(|s| s.trim().len() == 64)
+                .and_then(decode_hex)
             else {
                 return (401, r#"{"error":"invalid signature"}"#.to_string());
             };
@@ -270,10 +290,14 @@ impl WebhookRegistry {
 
 fn stored_body(body: &[u8]) -> StoredBody {
     match std::str::from_utf8(body) {
-        Ok(text) => StoredBody { encoding: "utf8", data: text.to_string() },
-        Err(_) => {
-            StoredBody { encoding: "hex", data: body.iter().map(|b| format!("{b:02x}")).collect() }
-        }
+        Ok(text) => StoredBody {
+            encoding: "utf8",
+            data: text.to_string(),
+        },
+        Err(_) => StoredBody {
+            encoding: "hex",
+            data: body.iter().map(|b| format!("{b:02x}")).collect(),
+        },
     }
 }
 
@@ -324,7 +348,10 @@ fn ct_eq(a: &[u8], b: &[u8]) -> bool {
 }
 
 fn now_ms() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -333,7 +360,10 @@ mod tests {
 
     #[test]
     fn hex_decoder_accepts_both_cases_and_rejects_junk() {
-        assert_eq!(decode_hex("ff00AB").as_deref(), Some(&[0xff, 0x00, 0xab][..]));
+        assert_eq!(
+            decode_hex("ff00AB").as_deref(),
+            Some(&[0xff, 0x00, 0xab][..])
+        );
         assert_eq!(decode_hex(" zz "), None);
         assert_eq!(decode_hex("abc"), None);
     }
@@ -341,9 +371,18 @@ mod tests {
     #[test]
     fn config_defaults_and_clamps() {
         let r = WebhookRegistry::new(vec![
-            WebhookConfig { id: "a".into(), ..Default::default() },
-            WebhookConfig { id: "a".into(), ..Default::default() },
-            WebhookConfig { id: String::new(), ..Default::default() },
+            WebhookConfig {
+                id: "a".into(),
+                ..Default::default()
+            },
+            WebhookConfig {
+                id: "a".into(),
+                ..Default::default()
+            },
+            WebhookConfig {
+                id: String::new(),
+                ..Default::default()
+            },
             WebhookConfig {
                 id: "b".into(),
                 max_body: 10 * MAX_BODY,

@@ -68,14 +68,14 @@ apidoc-rust の実装方針：
 
 - **4 形式のエクスポート** (`crates/apidoc/src/export/`): markdown / typescript / swagger (OpenAPI 3.0.0) / AsyncAPI 2.6 (P6)。コア crate は `export::markdown::render` / `export::typescript::render` / `export::swagger::render` / `export::asyncapi::render` を提供
 - **エクスポートルート**: アダプタに `GET /apidoc/export?format=md|ts|swagger|asyncapi` を追加、不明な形式は 400。Content-Type はそれぞれ `text/markdown` / `application/typescript` / `application/json`
-- **markdown**: グループ別インデックス + パラメータ表 + レスポンスブロック。**typescript**: group namespace ごとに `{Name}Params` / `{Name}Result` 型を生成し、未グループのインターフェースは `defaultGroup` に入ります（`default` は TS の予約語）。**swagger**: `info.version` は `ApidocConfig.version` を優先し、なければ Cargo パッケージ版（現在 2.2.1）にフォールバック
+- **markdown**: グループ別インデックス + パラメータ表 + レスポンスブロック。**typescript**: group namespace ごとに `{Name}Params` / `{Name}Result` 型を生成し、未グループのインターフェースは `defaultGroup` に入ります（`default` は TS の予約語）。**swagger**: `info.version` は `ApidocConfig.version` を優先し、なければ Cargo パッケージ版（現在 2.2.2）にフォールバック
 - **actix-web アダプタ**（`crates/apidoc/src/actix.rs`）：axum アダプタと機能 1:1——`apidoc_routes(ApidocConfig) -> Scope` で /apidoc、/apidoc/api.json、/apidoc/mock、/apidoc/export をマウント、`cors_layer(CorsConfig)` がクロスオリジンを許可
 - **UI 共有**：ドキュメント UI（`src/ui.html`）をコア crate に移動し、`pub const UI_HTML` としてエクスポート、両アダプタは同一のものを参照（リリースパッケージングでも安全）
 
 ### 実装済み（M6）
 
 - **パスワード認証（M6a）**：`AuthConfig { enable, password, secret_key, expire }` を有効にすると、クライアントは `POST /apidoc/auth`（JSON body `{"password": "...", "appKey": "..."}`）で token を取得；データルート `/apidoc/api.json`、`/apidoc/export`、`/apidoc/mock` には `?token=xxx` の添付が必要で、token の欠落/期限切れ/誤りは 401 を返し、ドキュメント UI はパスワード入力マスクを表示します。パスワードはリクエスト body で送信され（URL・アクセスログ・ブラウザ履歴には残りません）、サーバー側で定数時間比較され、クライアント側でのハッシュ化は行いません。token はステートレスな署名付き token `base64url(payload).base64url(HMAC-SHA256(payload))` で、ペイロードは `{"exp": …}`；署名鍵は `secret_key` とクレデンシャルから導出されるため、パスワードを変更すると発行済みの token はすべて無効になります。token は URL セーフな文字のみを使うので、そのまま共有リンクに使えます
-- **認証の安全ライン**：`password` / `secret_key` は決してシリアライズされず、api.json の出力は認証を無効にした場合とバイトレベルで一致；auth が無効のとき `/apidoc/auth` は 404 を返し、データルートは直接通過；アプリ設定の独立 password がある場合はアプリのパスワードがグローバルのパスワードより優先され、空のパスワード（グローバル/アプリ単位のいずれでも）は発行側・検証側の双方で常にフェイルクローズします；`secret_key` は**プロセスごとのランダムキー**にフォールバックし（再起動で token は失効、公開されたデフォルトキーは存在しません）、`expire` のデフォルトは 86400 秒；ログイン失敗が繰り返されると指数バックオフで応答します（最初の 3 回はペナルティなし、その後 1 秒 → 2 秒 → … 最大 60 秒、成功でリセット）；クレデンシャル/token の応答には `Cache-Control: no-store` が付きます
+- **認証の安全ライン**：`password` / `secret_key` は決してシリアライズされず、api.json の出力は認証を無効にした場合とバイトレベルで一致；auth が無効のとき `/apidoc/auth` は 404 を返し、データルートは直接通過；アプリ設定の独立 password がある場合はアプリのパスワードがグローバルのパスワードより優先され、空のパスワード（グローバル/アプリ単位のいずれでも）は発行側・検証側の双方で常にフェイルクローズします；`secret_key` は**プロセスごとのランダムキー**にフォールバックし（再起動で token は失効、公開されたデフォルトキーは存在しません）、`expire` のデフォルトは 86400 秒；ログイン失敗が繰り返されると指数バックオフで応答します（最初の 3 回はペナルティなし、その後 1 秒 → 2 秒 → … 最大 10 秒、成功でリセット）；クレデンシャル/token の応答には `Cache-Control: no-store` が付きます
 - **複数アプリ・複数バージョン（M6b）**：`ApidocConfig.apps: Vec<AppConfig>`（`key` / `title` / `items` 再帰サブバージョン / `password`）でアプリツリーを設定、`#[apidoc::app("key")]` でインターフェースを指定のアプリ key に接続、key 未指定のインターフェースはデフォルトアプリに落ちる；api.json の出力に `doc.apps` ツリーが追加され、UI 上部にアプリ/バージョン選択セレクタが出現、token は appKey ごとに localStorage を分けて保存（アプリごとに独立したパスワードを持てる）
 
 ### 実装済み（v2）
@@ -143,7 +143,7 @@ apidoc-rust の実装方針：
 ```
 apidoc-rust/
 ├── Cargo.toml                 # workspace 設定 (resolver 2)
-├── VERSION                    # プロジェクト版 (v2.2.1)
+├── VERSION                    # プロジェクト版 (v2.2.2)
 ├── crates/
 │   ├── apidoc/                # ランタイムコア (フレームワーク非依存)
 │   │   ├── src/lib.rs         # データモデル + DocRegistry 集約 + api.json + UI_HTML + UiMode
@@ -304,7 +304,7 @@ GET /apidoc/export?format=asyncapi  # AsyncAPI 2.6 event/streaming spec (applica
 
 - **markdown**：プロジェクト Wiki / リリースノートに貼り付けるのに適しており、グループごとにディレクトリを出力し、各インターフェースにパラメータ表とレスポンスブロック付き；
 - **typescript**：フロントエンドがそのまま型定義として貼り付け可能；未グループのインターフェースは `defaultGroup` 名前空間に入る（`default` は TS の予約語のため識別子にできない）；
-- **swagger**：`info.version` は `ApidocConfig.version`（ドキュメント化された API バージョン）から取得し、未設定時は apidoc-rust のパッケージバージョン（現在 2.2.1）にフォールバック；path パラメータは URL テンプレートに基づくため、そのまま Swagger UI やコードジェネレータにインポート可能。
+- **swagger**：`info.version` は `ApidocConfig.version`（ドキュメント化された API バージョン）から取得し、未設定時は apidoc-rust のパッケージバージョン（現在 2.2.2）にフォールバック；path パラメータは URL テンプレートに基づくため、そのまま Swagger UI やコードジェネレータにインポート可能。
 - **asyncapi**：WebSocket、SSE、MQTT、Kafka、STOMP などのイベントエンドポイント向けの channel/operation/message を出力（AsyncAPI 2.6）。
 
 ### 7. actix-web アダプタ
@@ -369,7 +369,7 @@ let doc = DocRegistry::collect_doc(ApidocConfig {
 2. データルート `GET /apidoc/api.json`、`/apidoc/export`、`/apidoc/mock` には `?token=xxx` の添付が必要（特定のアプリを選択した場合は同時に `&appKey=` を付ける）；token の欠落/期限切れ/誤りは 401 を返し、ドキュメント UI が自動的にパスワード入力マスクを表示、パスワード入力後にフロントエンドがそのまま POST して token を取得
 3. token は `base64url(payload).base64url(HMAC-SHA256(payload))` で、ペイロードは `{"exp": <Unix 秒>}`；署名鍵は HMAC-SHA256(`secret_key`, クレデンシャル) であるため、パスワードを変更すると古い token は直ちに無効になります。検証では MAC を定数時間で比較してから有効期限を確認；token は URL セーフな文字のみを使用
 4. `password` / `secret_key` は決してシリアライズされず、api.json の出力は認証を無効にした場合とバイトレベルで一致；アプリに独立した `password` を設定した場合はアプリのパスワードがグローバルのパスワードより優先され、空のパスワード（グローバル/アプリ単位）は常にフェイルクローズします
-5. ログイン失敗が繰り返されると指数バックオフで応答します（最初の 3 回はペナルティなし、その後 1 秒 → 2 秒 → … 最大 60 秒、成功でクリア）；クレデンシャル/token の応答には `Cache-Control: no-store` が付きます
+5. ログイン失敗が繰り返されると指数バックオフで応答します（最初の 3 回はペナルティなし、その後 1 秒 → 2 秒 → … 最大 10 秒、成功でクリア）；クレデンシャル/token の応答には `Cache-Control: no-store` が付きます
 
 ### 9. 複数アプリ・複数バージョン（M6b）
 

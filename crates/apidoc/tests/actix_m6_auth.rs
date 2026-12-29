@@ -14,7 +14,12 @@ use apidoc::actix::{apidoc_routes, cors_layer, CorsConfig};
 use apidoc::ApidocConfig;
 
 /// driver：建 App、发请求、把响应归一化成 common::Resp（断言体共享）。
-async fn request(cfg: ApidocConfig, uri: String, method: &str, body: Option<String>) -> common::Resp {
+async fn request(
+    cfg: ApidocConfig,
+    uri: String,
+    method: &str,
+    body: Option<String>,
+) -> common::Resp {
     let svc = actix_test::init_service(
         App::new()
             .service(apidoc_routes(cfg))
@@ -23,7 +28,9 @@ async fn request(cfg: ApidocConfig, uri: String, method: &str, body: Option<Stri
     .await;
     let mut req = actix_test::TestRequest::with_uri(&uri).method(method.parse().unwrap());
     if let Some(b) = body {
-        req = req.insert_header(("content-type", "application/json")).set_payload(b);
+        req = req
+            .insert_header(("content-type", "application/json"))
+            .set_payload(b);
     }
     let res = actix_test::call_service(&svc, req.to_request()).await;
     let status = res.status();
@@ -31,9 +38,12 @@ async fn request(cfg: ApidocConfig, uri: String, method: &str, body: Option<Stri
     let body = actix_test::read_body(res).await;
     common::Resp::new(
         status.as_u16(),
-        headers
-            .iter()
-            .map(|(k, v)| (k.as_str().to_string(), String::from_utf8_lossy(v.as_bytes()).into_owned())),
+        headers.iter().map(|(k, v)| {
+            (
+                k.as_str().to_string(),
+                String::from_utf8_lossy(v.as_bytes()).into_owned(),
+            )
+        }),
         String::from_utf8(body.to_vec()).unwrap(),
     )
 }

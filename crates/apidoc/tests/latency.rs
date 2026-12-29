@@ -69,7 +69,11 @@ fn system_overloaded() -> bool {
 }
 
 /// 返回 (wall p99, CPU p99)。CPU 时间排除调度抢占，适合共享 CI 机器。
-async fn p99(app: &Router, make: impl Fn() -> Request<Body>, iterations: usize) -> (Duration, Duration) {
+async fn p99(
+    app: &Router,
+    make: impl Fn() -> Request<Body>,
+    iterations: usize,
+) -> (Duration, Duration) {
     for _ in 0..10 {
         let _ = app.clone().oneshot(make()).await.unwrap();
     }
@@ -91,11 +95,7 @@ async fn p99(app: &Router, make: impl Fn() -> Request<Body>, iterations: usize) 
 }
 
 /// p99 < 10ms；CPU 时间始终强制，wall 时间仅在系统未过载时强制。
-async fn assert_p99_under_10ms(
-    app: &Router,
-    make: impl Fn() -> Request<Body> + Copy,
-    label: &str,
-) {
+async fn assert_p99_under_10ms(app: &Router, make: impl Fn() -> Request<Body> + Copy, label: &str) {
     let overloaded = system_overloaded();
     for attempt in 0..3 {
         let (wall, cpu) = p99(app, make, 100).await;
@@ -170,7 +170,9 @@ async fn all_apidoc_routes_p99_under_10ms() {
             .method("POST")
             .uri(format!("/apidoc/debug?{tok}"))
             .header("content-type", "application/json")
-            .body(Body::from(r#"{"kind":"http","target":"http://127.0.0.1:1"}"#))
+            .body(Body::from(
+                r#"{"kind":"http","target":"http://127.0.0.1:1"}"#,
+            ))
             .unwrap()
     };
     assert_p99_under_10ms(&app, debug_req, "debug 403").await;

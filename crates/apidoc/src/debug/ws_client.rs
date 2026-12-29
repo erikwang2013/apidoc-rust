@@ -60,10 +60,13 @@ pub async fn connect_stream(
         request.headers_mut().insert(name, value);
     }
     let connect_timeout = Duration::from_millis(cfg.timeout_ms.max(1));
-    let tcp = tokio::time::timeout(connect_timeout, tokio::net::TcpStream::connect(checked.addrs[0]))
-        .await
-        .map_err(|_| "ws connect timed out".to_string())?
-        .map_err(|e| format!("ws connect failed: {e}"))?;
+    let tcp = tokio::time::timeout(
+        connect_timeout,
+        tokio::net::TcpStream::connect(checked.addrs[0]),
+    )
+    .await
+    .map_err(|_| "ws connect timed out".to_string())?
+    .map_err(|e| format!("ws connect failed: {e}"))?;
     let (ws, _) = tokio_tungstenite::client_async(request, MaybeTlsStream::Plain(tcp))
         .await
         .map_err(|e| format!("ws handshake failed: {e}"))?;
@@ -100,7 +103,10 @@ pub async fn connect_stream(
                 Ok(_) => continue,
                 Err(e) => {
                     let _ = tx
-                        .send(serde_json::json!({ "type": "error", "error": e.to_string() }).to_string())
+                        .send(
+                            serde_json::json!({ "type": "error", "error": e.to_string() })
+                                .to_string(),
+                        )
                         .await;
                     break;
                 }

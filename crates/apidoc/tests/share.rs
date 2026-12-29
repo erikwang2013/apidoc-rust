@@ -5,10 +5,14 @@
 
 use apidoc::auth::{auth_check, auth_check_app, auth_guard_ok, AuthConfig};
 use apidoc::share::{build_url, token_for};
-use apidoc::{AppConfig, ApidocConfig, DocEndpoint};
+use apidoc::{ApidocConfig, AppConfig, DocEndpoint};
 
 fn ep(url: &str, method: &str) -> DocEndpoint {
-    DocEndpoint { url: url.to_string(), method: method.to_string(), ..Default::default() }
+    DocEndpoint {
+        url: url.to_string(),
+        method: method.to_string(),
+        ..Default::default()
+    }
 }
 
 fn app(key: &str, password: Option<&str>) -> AppConfig {
@@ -39,7 +43,10 @@ fn auth_of(c: &ApidocConfig) -> &AuthConfig {
 
 /// auth: None 的配置：守卫与签发都走 AuthConfig::default() 的 secret/expire。
 fn cfg_no_auth(apps: Vec<AppConfig>) -> ApidocConfig {
-    ApidocConfig { apps, ..Default::default() }
+    ApidocConfig {
+        apps,
+        ..Default::default()
+    }
 }
 
 /// 取 URL query 中的某个参数并解码（模拟 UI 读 query），顺带验证编码无损可逆。
@@ -81,13 +88,25 @@ fn token_of(c: &ApidocConfig, app_key: Option<&str>) -> Option<String> {
 #[test]
 fn base_forms_normalize_to_single_slash() {
     // 带尾斜杠、不带尾斜杠、空串三种输入（空串 → 同源相对路径）
-    assert_eq!(build_url("https://a.com/", None, None, None), "https://a.com/apidoc");
-    assert_eq!(build_url("https://a.com", None, None, None), "https://a.com/apidoc");
+    assert_eq!(
+        build_url("https://a.com/", None, None, None),
+        "https://a.com/apidoc"
+    );
+    assert_eq!(
+        build_url("https://a.com", None, None, None),
+        "https://a.com/apidoc"
+    );
     assert_eq!(build_url("", None, None, None), "/apidoc");
     // 多余尾斜杠一并归一，不产生 //apidoc
-    assert_eq!(build_url("https://a.com//", None, None, None), "https://a.com/apidoc");
+    assert_eq!(
+        build_url("https://a.com//", None, None, None),
+        "https://a.com/apidoc"
+    );
     // 带子路径的部署（base 只吃掉尾斜杠）
-    assert_eq!(build_url("https://a.com/docs/", None, None, None), "https://a.com/docs/apidoc");
+    assert_eq!(
+        build_url("https://a.com/docs/", None, None, None),
+        "https://a.com/docs/apidoc"
+    );
 }
 
 #[test]
@@ -112,10 +131,18 @@ fn query_params_are_selected_and_ordered() {
 #[test]
 fn encoding_escapes_reserved_and_keeps_unreserved() {
     // RFC3986 未保留字符 -_.~ 原样保留
-    assert_eq!(build_url("", Some("a-b_c.d~e"), None, None), "/apidoc?app=a-b_c.d~e");
+    assert_eq!(
+        build_url("", Some("a-b_c.d~e"), None, None),
+        "/apidoc?app=a-b_c.d~e"
+    );
     // / 空格 中文 & = 全部转义（中文按 UTF-8 逐字节）
     assert_eq!(
-        build_url("", Some("应用"), Some(&ep("/路径/x y", "GET")), Some("a+b/c=")),
+        build_url(
+            "",
+            Some("应用"),
+            Some(&ep("/路径/x y", "GET")),
+            Some("a+b/c=")
+        ),
         "/apidoc?app=%E5%BA%94%E7%94%A8&ep=%2F%E8%B7%AF%E5%BE%84%2Fx%20y\
          &method=GET&token=a%2Bb%2Fc%3D"
     );
@@ -136,9 +163,18 @@ fn encoding_is_reversible() {
 
 #[test]
 fn global_branch_needs_enabled_auth_and_password() {
-    assert!(token_of(&cfg(true, "", vec![]), None).is_none(), "全局密码为空：不签发");
-    assert!(token_of(&cfg(false, "gpass", vec![]), None).is_none(), "未开鉴权：不签发");
-    assert!(token_of(&ApidocConfig::default(), None).is_none(), "未配置 auth：不签发");
+    assert!(
+        token_of(&cfg(true, "", vec![]), None).is_none(),
+        "全局密码为空：不签发"
+    );
+    assert!(
+        token_of(&cfg(false, "gpass", vec![]), None).is_none(),
+        "未开鉴权：不签发"
+    );
+    assert!(
+        token_of(&ApidocConfig::default(), None).is_none(),
+        "未配置 auth：不签发"
+    );
     assert!(
         token_of(&cfg(true, "gpass", vec![app("api", None)]), Some("missing")).is_some(),
         "未知应用回落全局密码（全局密码存在，应签发）"
@@ -159,7 +195,10 @@ fn global_token_passes_auth_check() {
     // 显式全局（None）与未知应用 key 都应落回全局密码
     for key in [None, Some("api"), Some("missing")] {
         let t = token_of(&c, key).expect("全局密码存在应签发 token");
-        assert!(auth_check(&t, ac), "{key:?} 签发的全局 token 必须通过 auth_check");
+        assert!(
+            auth_check(&t, ac),
+            "{key:?} 签发的全局 token 必须通过 auth_check"
+        );
     }
 }
 
@@ -170,14 +209,23 @@ fn app_token_passes_auth_check_app() {
 
     let t = token_of(&c, Some("api")).expect("应用独立密码应签发 token");
     // 硬性验收：应用 token 必须被 auth_check_app 认账（= 数据路由守卫对该应用放行）
-    assert!(auth_check_app(&t, "apppass", ac), "应用 token 必须通过 auth_check_app");
+    assert!(
+        auth_check_app(&t, "apppass", ac),
+        "应用 token 必须通过 auth_check_app"
+    );
     assert!(!auth_check(&t, ac), "应用 token 不应被全局校验接受");
 
     // 应用独立密码优先：全局 token 反向不被应用校验接受
     let g = token_of(&c, None).expect("全局密码应签发 token");
     assert!(auth_check(&g, ac), "全局 token 必须通过 auth_check");
-    assert!(!auth_check_app(&g, "apppass", ac), "全局 token 不应通过应用密码校验");
-    assert!(!auth_check_app(&t, "gpass", ac), "拿全局密码去校验应用 token 应失败");
+    assert!(
+        !auth_check_app(&g, "apppass", ac),
+        "全局 token 不应通过应用密码校验"
+    );
+    assert!(
+        !auth_check_app(&t, "gpass", ac),
+        "拿全局密码去校验应用 token 应失败"
+    );
 }
 
 #[test]
@@ -187,14 +235,23 @@ fn app_password_signs_even_without_global_auth() {
     let default = AuthConfig::default();
     for c in [
         cfg(false, "gpass", vec![app("api", Some("apppass"))]), // 全局未开鉴权
-        cfg_no_auth(vec![app("api", Some("apppass"))]),          // 完全没有 auth 配置
+        cfg_no_auth(vec![app("api", Some("apppass"))]),         // 完全没有 auth 配置
     ] {
         // 守卫/signing 都走同一份配置（auth 缺省时即 AuthConfig::default()）
         let ac = c.auth.as_ref().unwrap_or(&default);
         let t = token_of(&c, Some("api")).expect("应用独立密码应签发，不受全局 enable/auth 影响");
-        assert!(auth_check_app(&t, "apppass", ac), "应用 token 必须通过 auth_check_app");
-        assert!(auth_guard_ok(&t, Some("api"), c.auth.as_ref(), &c.apps), "守卫必须放行");
-        assert!(!auth_guard_ok("", Some("api"), c.auth.as_ref(), &c.apps), "空 token 不应放行");
+        assert!(
+            auth_check_app(&t, "apppass", ac),
+            "应用 token 必须通过 auth_check_app"
+        );
+        assert!(
+            auth_guard_ok(&t, Some("api"), c.auth.as_ref(), &c.apps),
+            "守卫必须放行"
+        );
+        assert!(
+            !auth_guard_ok("", Some("api"), c.auth.as_ref(), &c.apps),
+            "空 token 不应放行"
+        );
     }
     // 未开鉴权 + 应用无独立密码：守卫本就不拦，仍不签发（全局分支）
     assert!(token_of(&cfg(false, "gpass", vec![app("api", None)]), Some("api")).is_none());
@@ -218,17 +275,34 @@ fn share_url_token_unlocks_data_route() {
     // 应用独立密码场景：token 经 URL 编码后取回，必须能解锁该应用数据路由
     let c = cfg(true, "gpass", vec![app("api", Some("apppass"))]);
     let t = token_of(&c, Some("api")).expect("应签发 token");
-    let url = build_url("https://a.com", Some("api"), Some(&ep("/api/x", "GET")), Some(&t));
+    let url = build_url(
+        "https://a.com",
+        Some("api"),
+        Some(&ep("/api/x", "GET")),
+        Some(&t),
+    );
     let from_url = query(&url, "token");
     assert_eq!(from_url, t, "URL 里的 token 应无损取回");
-    assert!(auth_guard_ok(&from_url, Some("api"), c.auth.as_ref(), &c.apps), "分享链接应免密访问");
-    assert!(!auth_guard_ok("", Some("api"), c.auth.as_ref(), &c.apps), "空 token 不应放行");
-    assert!(!auth_guard_ok(&from_url, Some("nope"), c.auth.as_ref(), &c.apps), "全局未开该 token 场景应拒");
+    assert!(
+        auth_guard_ok(&from_url, Some("api"), c.auth.as_ref(), &c.apps),
+        "分享链接应免密访问"
+    );
+    assert!(
+        !auth_guard_ok("", Some("api"), c.auth.as_ref(), &c.apps),
+        "空 token 不应放行"
+    );
+    assert!(
+        !auth_guard_ok(&from_url, Some("nope"), c.auth.as_ref(), &c.apps),
+        "全局未开该 token 场景应拒"
+    );
 
     // 全局密码场景（应用无独立密码）：同一个 token 对默认应用与该应用都放行
     let c2 = cfg(true, "gpass", vec![app("api", None)]);
     let t2 = token_of(&c2, Some("api")).expect("应回落全局密码");
     assert!(auth_guard_ok(&t2, Some("api"), c2.auth.as_ref(), &c2.apps));
     assert!(auth_guard_ok(&t2, None, c2.auth.as_ref(), &c2.apps));
-    assert!(!auth_guard_ok("bad", None, c2.auth.as_ref(), &c2.apps), "乱码 token 不应放行");
+    assert!(
+        !auth_guard_ok("bad", None, c2.auth.as_ref(), &c2.apps),
+        "乱码 token 不应放行"
+    );
 }

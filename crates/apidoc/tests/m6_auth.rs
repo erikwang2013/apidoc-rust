@@ -2,14 +2,19 @@
 //! auth_issue / auth_guard_ok 的策略（应用密码优先于全局密码）。
 
 use apidoc::auth::{auth_check, auth_guard_ok, auth_issue, auth_token, AuthConfig, AuthResult};
-use apidoc::{AppConfig, ApidocConfig, DocRegistry};
+use apidoc::{ApidocConfig, AppConfig, DocRegistry};
 use serde_json::Value;
 use std::time::Duration;
 
 const PW: &str = "secret";
 
 fn cfg(enable: bool) -> AuthConfig {
-    AuthConfig { enable, password: PW.into(), secret_key: "k".into(), expire: 0 }
+    AuthConfig {
+        enable,
+        password: PW.into(),
+        secret_key: "k".into(),
+        expire: 0,
+    }
 }
 
 fn app_pw(password: Option<&str>) -> AppConfig {
@@ -67,15 +72,24 @@ fn auth_config_never_serializes_password_or_secret_key() {
     // 默认值 → 空对象
     assert_eq!(serde_json::to_string(&AuthConfig::default()).unwrap(), "{}");
     // 仅 enable 非默认；expire 0 与 86400（上游默认）都省略
-    assert_eq!(serde_json::to_string(&cfg(true)).unwrap(), r#"{"enable":true}"#);
+    assert_eq!(
+        serde_json::to_string(&cfg(true)).unwrap(),
+        r#"{"enable":true}"#
+    );
     let mut c = cfg(true);
     c.expire = 86400;
     assert_eq!(serde_json::to_string(&c).unwrap(), r#"{"enable":true}"#);
     c.expire = 3600;
-    assert_eq!(serde_json::to_string(&c).unwrap(), r#"{"enable":true,"expire":3600}"#);
+    assert_eq!(
+        serde_json::to_string(&c).unwrap(),
+        r#"{"enable":true,"expire":3600}"#
+    );
     // 红线：password / secret_key 明文永不进任何输出
     let s = serde_json::to_string(&cfg(true)).unwrap();
-    assert!(!s.contains(PW) && !s.contains("secret_key"), "密码/密钥泄漏进序列化输出");
+    assert!(
+        !s.contains(PW) && !s.contains("secret_key"),
+        "密码/密钥泄漏进序列化输出"
+    );
 }
 
 #[test]
@@ -91,19 +105,34 @@ fn config_auth_and_apps_omitted_when_absent() {
         ..Default::default()
     });
     let v: Value = serde_json::to_value(&doc).unwrap();
-    assert!(v["config"].get("auth").is_none(), "无 auth 配置时不得出现 auth 键（M5 字节级一致）");
-    assert!(v.get("apps").is_none(), "无 app 注解时不得出现 apps 键（M5 字节级一致）");
+    assert!(
+        v["config"].get("auth").is_none(),
+        "无 auth 配置时不得出现 auth 键（M5 字节级一致）"
+    );
+    assert!(
+        v.get("apps").is_none(),
+        "无 app 注解时不得出现 apps 键（M5 字节级一致）"
+    );
     assert_eq!(v["config"]["title"], "t");
 }
 
 #[test]
 fn auth_issue_policies() {
     // auth 未配置 → Disabled（404）
-    assert!(matches!(auth_issue(PW, None, None, &[]), AuthResult::Disabled));
+    assert!(matches!(
+        auth_issue(PW, None, None, &[]),
+        AuthResult::Disabled
+    ));
     let c = cfg(true);
     // 全局：密码正确发 token，错误 → Error
-    assert!(matches!(auth_issue(PW, None, Some(&c), &[]), AuthResult::Token(_)));
-    assert!(matches!(auth_issue("nope", None, Some(&c), &[]), AuthResult::Error));
+    assert!(matches!(
+        auth_issue(PW, None, Some(&c), &[]),
+        AuthResult::Token(_)
+    ));
+    assert!(matches!(
+        auth_issue("nope", None, Some(&c), &[]),
+        AuthResult::Error
+    ));
 }
 
 #[test]
@@ -116,7 +145,10 @@ fn auth_issue_app_password_takes_priority() {
         AuthResult::Token(_)
     ));
     // 应用密码错误（全局密码正确）→ Error：不回落全局
-    assert!(matches!(auth_issue(PW, Some("api"), Some(&c), &apps), AuthResult::Error));
+    assert!(matches!(
+        auth_issue(PW, Some("api"), Some(&c), &apps),
+        AuthResult::Error
+    ));
     // 应用未配置密码：回落全局规则
     let no_pw = vec![app_pw(None)];
     assert!(matches!(
@@ -135,39 +167,68 @@ fn auth_guard_policies() {
     // 全局未启用：恒放行
     assert!(auth_guard_ok("", None, None, &[]));
     let c = cfg(true);
-    assert!(!auth_guard_ok("", None, Some(&c), &[]), "启用后缺 token 应拒绝");
+    assert!(
+        !auth_guard_ok("", None, Some(&c), &[]),
+        "启用后缺 token 应拒绝"
+    );
     let t = auth_token(PW, &c);
     assert!(auth_guard_ok(&t, None, Some(&c), &[]));
     // 应用有密码：只认应用 token（全局未启用也拒绝缺 token）。
     // 签发与守卫必须用同一 auth 配置（真实流程都来自 doc.config.auth）：
     // 这里 auth 为 None，两侧都走默认 secret_key。
     let apps = vec![app_pw(Some("app-pw"))];
-    assert!(!auth_guard_ok("", Some("api"), None, &apps), "应用有密码时缺 token 应拒绝");
+    assert!(
+        !auth_guard_ok("", Some("api"), None, &apps),
+        "应用有密码时缺 token 应拒绝"
+    );
     let app_t = auth_token("app-pw", &AuthConfig::default());
     assert!(auth_guard_ok(&app_t, Some("api"), None, &apps));
-    assert!(!auth_guard_ok(&t, Some("api"), None, &apps), "全局 token 不能通过应用密码");
+    assert!(
+        !auth_guard_ok(&t, Some("api"), None, &apps),
+        "全局 token 不能通过应用密码"
+    );
     // 应用无密码：回落全局规则
     let no_pw = vec![app_pw(None)];
-    assert!(auth_guard_ok("", Some("api"), None, &no_pw), "应用无密码且全局未启用 → 放行");
+    assert!(
+        auth_guard_ok("", Some("api"), None, &no_pw),
+        "应用无密码且全局未启用 → 放行"
+    );
 }
 
 // —— 空密码失败关闭：空密码的凭据是公开信息，签发即等于放行任何人 ——
 
 #[test]
 fn empty_global_password_never_authenticates() {
-    let empty = AuthConfig { enable: true, password: String::new(), secret_key: "k".into(), expire: 0 };
+    let empty = AuthConfig {
+        enable: true,
+        password: String::new(),
+        secret_key: "k".into(),
+        expire: 0,
+    };
     // 空串当提交值（空密码的凭据是公开信息，等价于零凭据登录）
-    assert!(matches!(auth_issue("", None, Some(&empty), &[]), AuthResult::Error));
+    assert!(matches!(
+        auth_issue("", None, Some(&empty), &[]),
+        AuthResult::Error
+    ));
     // 手搓一个按空凭据签的 token，校验侧同样拒绝
     let forged_token = auth_token("", &empty);
-    assert!(!auth_check(&forged_token, &empty), "空密码 token 不得通过校验");
+    assert!(
+        !auth_check(&forged_token, &empty),
+        "空密码 token 不得通过校验"
+    );
     assert!(!auth_guard_ok(&forged_token, None, Some(&empty), &[]));
 }
 
 #[test]
 fn empty_app_password_never_authenticates() {
     let apps = vec![app_pw(Some(""))];
-    assert!(matches!(auth_issue("", Some("api"), None, &apps), AuthResult::Error));
+    assert!(matches!(
+        auth_issue("", Some("api"), None, &apps),
+        AuthResult::Error
+    ));
     let forged_token = auth_token("", &AuthConfig::default());
-    assert!(!auth_guard_ok(&forged_token, Some("api"), None, &apps), "空应用密码 token 不得通过守卫");
+    assert!(
+        !auth_guard_ok(&forged_token, Some("api"), None, &apps),
+        "空应用密码 token 不得通过守卫"
+    );
 }

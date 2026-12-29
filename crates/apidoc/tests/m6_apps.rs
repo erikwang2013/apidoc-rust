@@ -1,7 +1,7 @@
 //! M6b 多应用/版本核心测试：app 注解挂载、嵌套版本树、未配置 key 回落默认应用、
 //! 序列化省略规则与 collect() 兼容性（collect 恒为全集）。
 
-use apidoc::{AppConfig, ApidocConfig, DocRegistry};
+use apidoc::{ApidocConfig, AppConfig, DocRegistry};
 use serde_json::Value;
 
 #[allow(dead_code)]
@@ -42,7 +42,12 @@ fn config() -> ApidocConfig {
         apps: vec![AppConfig {
             key: "api".into(),
             title: "API".into(),
-            items: vec![AppConfig { key: "v2".into(), title: "V2".into(), items: Vec::new(), password: None }],
+            items: vec![AppConfig {
+                key: "v2".into(),
+                title: "V2".into(),
+                items: Vec::new(),
+                password: None,
+            }],
             password: None,
         }],
         ..Default::default()
@@ -95,7 +100,10 @@ fn apps_tree_serializes_with_exact_keys() {
     assert_eq!(v["apps"][0]["title"], "API");
     assert_eq!(v["apps"][0]["endpoints"][0]["title"], "应用接口");
     assert_eq!(v["apps"][0]["items"][0]["key"], "v2");
-    assert_eq!(v["apps"][0]["items"][0]["endpoints"][0]["title"], "版本接口");
+    assert_eq!(
+        v["apps"][0]["items"][0]["endpoints"][0]["title"],
+        "版本接口"
+    );
     // 端点字段与根级完全一致（复用同一模型）
     assert_eq!(v["apps"][0]["endpoints"][0]["method"], "GET");
 }

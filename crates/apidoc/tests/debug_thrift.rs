@@ -108,7 +108,11 @@ async fn tcp_roundtrip_and_param_encoding() {
     );
     let res = execute(
         &cfg(),
-        &req(format!("tcp://{addr}"), &[("transport", "tcp")], r#"{"name":"hi"}"#),
+        &req(
+            format!("tcp://{addr}"),
+            &[("transport", "tcp")],
+            r#"{"name":"hi"}"#,
+        ),
         Some(&ep),
     )
     .await
@@ -190,7 +194,11 @@ async fn binary_params_roundtrip_base64_and_preserve_non_utf8() {
         // message begin 16 + field 3 + len 4 + payload 3 + STOP 1
         let mut request = vec![0u8; 27];
         stream.read_exact(&mut request).await.unwrap();
-        assert_eq!(&request[16..19], &[11, 0, 1], "binary uses the T_STRING wire type");
+        assert_eq!(
+            &request[16..19],
+            &[11, 0, 1],
+            "binary uses the T_STRING wire type"
+        );
         assert_eq!(&request[19..23], &3i32.to_be_bytes());
         assert_eq!(&request[23..26], &raw);
         assert_eq!(request[26], 0, "struct STOP");

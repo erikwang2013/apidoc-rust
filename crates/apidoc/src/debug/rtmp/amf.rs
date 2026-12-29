@@ -106,7 +106,11 @@ fn decode_value(bytes: &[u8], position: &mut usize, depth: usize) -> Result<Amf0
         0x05 | 0x06 => Ok(Amf0::Null),
         0x08 => {
             take(bytes, position, 4)?; // count 不可信，按 object end 结束
-            Ok(Amf0::EcmaArray(read_properties(bytes, position, depth + 1)?))
+            Ok(Amf0::EcmaArray(read_properties(
+                bytes,
+                position,
+                depth + 1,
+            )?))
         }
         0x0b => {
             // Date: 毫秒数 + 时区，时区语义对调试无用

@@ -19,7 +19,10 @@ pub fn render(doc: &ApiDoc, version: &str) -> Value {
         let op = render_operation(ep);
         let method = ep.method.to_lowercase();
         // 同一个 path 多方法：合并进同一个 object（serializer 路径不留可 panic 的 expect）
-        if let Some(m) = paths.entry(path).or_insert_with(|| Value::Object(Map::new())).as_object_mut()
+        if let Some(m) = paths
+            .entry(path)
+            .or_insert_with(|| Value::Object(Map::new()))
+            .as_object_mut()
         {
             m.insert(method, op);
         }
@@ -91,21 +94,36 @@ fn render_operation(ep: &DocEndpoint) -> Value {
         op.insert("parameters".into(), Value::Array(parameters));
     }
     if !ep.params.is_empty() {
-        op.insert("requestBody".into(), json!({
-            "content": { "application/json": { "schema": schema_for(&ep.params) } }
-        }));
+        op.insert(
+            "requestBody".into(),
+            json!({
+                "content": { "application/json": { "schema": schema_for(&ep.params) } }
+            }),
+        );
     }
     let mut responses = Map::new();
     for ex in &ep.success {
         let code = success_code(ex.code);
-        if responses.insert(code.clone(), success_response(ex, &ep.returned)).is_some() {
-            eprintln!("apidoc: duplicate response code {code} for `{}`, keeping the first", ep.url);
+        if responses
+            .insert(code.clone(), success_response(ex, &ep.returned))
+            .is_some()
+        {
+            eprintln!(
+                "apidoc: duplicate response code {code} for `{}`, keeping the first",
+                ep.url
+            );
         }
     }
     for ex in &ep.error {
         let code = error_code(ex.code);
-        if responses.insert(code.clone(), error_response(ex, &code)).is_some() {
-            eprintln!("apidoc: duplicate response code {code} for `{}`, keeping the first", ep.url);
+        if responses
+            .insert(code.clone(), error_response(ex, &code))
+            .is_some()
+        {
+            eprintln!(
+                "apidoc: duplicate response code {code} for `{}`, keeping the first",
+                ep.url
+            );
         }
     }
     if responses.is_empty() {
@@ -114,7 +132,10 @@ fn render_operation(ep: &DocEndpoint) -> Value {
     op.insert("responses".into(), Value::Object(responses));
     // 非默认协议用 vendor extension 保留信息（OpenAPI 无对应字段）。
     if ep.protocol != "http" {
-        op.insert("x-apidoc-protocol".into(), Value::String(ep.protocol.clone()));
+        op.insert(
+            "x-apidoc-protocol".into(),
+            Value::String(ep.protocol.clone()),
+        );
     }
     Value::Object(op)
 }

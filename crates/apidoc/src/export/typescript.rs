@@ -27,7 +27,9 @@ fn esc(s: &str, quote: char) -> String {
 /// 合法标识符原样，否则加双引号（对象/接口成员名允许字符串字面量）。
 fn member(name: &str) -> String {
     let mut chars = name.chars();
-    let head_ok = chars.next().is_some_and(|c| c.is_alphabetic() || c == '_' || c == '$');
+    let head_ok = chars
+        .next()
+        .is_some_and(|c| c.is_alphabetic() || c == '_' || c == '$');
     if head_ok && chars.all(|c| c.is_alphanumeric() || c == '_' || c == '$') {
         return name.to_string();
     }
@@ -36,7 +38,10 @@ fn member(name: &str) -> String {
 
 /// 顶层 `export const` 名必须是标识符：非字母数字下划线剔除，空或数字开头加 `_`。
 fn ident(name: &str) -> String {
-    let cleaned: String = name.chars().filter(|c| c.is_alphanumeric() || *c == '_').collect();
+    let cleaned: String = name
+        .chars()
+        .filter(|c| c.is_alphanumeric() || *c == '_')
+        .collect();
     if cleaned.is_empty() || cleaned.chars().next().is_some_and(|c| c.is_numeric()) {
         format!("_{cleaned}")
     } else {

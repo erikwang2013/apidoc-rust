@@ -248,10 +248,7 @@ fn take_expired(
 }
 
 #[cfg(feature = "debug-session")]
-fn purge_expired(
-    all: &mut std::collections::HashMap<String, Session>,
-    now: std::time::Instant,
-) {
+fn purge_expired(all: &mut std::collections::HashMap<String, Session>, now: std::time::Instant) {
     // shortcut: 请求驱动的回收直接 drop 句柄；后台 reaper 负责 close。
     let _ = take_expired(all, now);
 }
@@ -340,7 +337,9 @@ async fn reserve_session(
     let now = std::time::Instant::now();
     purge_expired(&mut all, now);
     if !can_start(&all) {
-        return Err(ok(json!({"ok": false, "error": "too many active sessions"})));
+        return Err(ok(
+            json!({"ok": false, "error": "too many active sessions"}),
+        ));
     }
     let id = session_id();
     all.insert(
@@ -445,11 +444,7 @@ pub async fn debug_poll(core: &Core, body: &[u8], token: &str) -> R {
             let mut all = sessions().lock().await;
             purge_expired(&mut all, std::time::Instant::now());
             match all.get(&input.session_id) {
-                Some(session) => (
-                    session.app_key.clone(),
-                    session.share_key.clone(),
-                    true,
-                ),
+                Some(session) => (session.app_key.clone(), session.share_key.clone(), true),
                 None => (input.app_key.clone(), input.share_key.clone(), false),
             }
         };
@@ -478,7 +473,10 @@ pub async fn debug_poll(core: &Core, body: &[u8], token: &str) -> R {
                 };
                 match value["type"].as_str().unwrap_or("") {
                     "frame" => {
-                        let time = value["ts"].as_u64().map(|n| n.to_string()).unwrap_or_default();
+                        let time = value["ts"]
+                            .as_u64()
+                            .map(|n| n.to_string())
+                            .unwrap_or_default();
                         messages.push(json!({
                             "time": time,
                             "type": "frame",
@@ -494,7 +492,8 @@ pub async fn debug_poll(core: &Core, body: &[u8], token: &str) -> R {
             session.frames += messages.len();
             let reached = session.frames >= FRAME_CAP;
             let handle = if reached {
-                all.remove(&input.session_id).and_then(|mut session| session.handle.take())
+                all.remove(&input.session_id)
+                    .and_then(|mut session| session.handle.take())
             } else {
                 None
             };
@@ -599,7 +598,11 @@ mod build_request_tests {
             ("dubbo", "dubbo://configured.example:20880", "target"),
             ("rtsp", "rtsp://configured.example/live", "url"),
         ] {
-            let ep = DocEndpoint { protocol: kind.into(), url: url.into(), ..Default::default() };
+            let ep = DocEndpoint {
+                protocol: kind.into(),
+                url: url.into(),
+                ..Default::default()
+            };
             let body: UiDebugBody = serde_json::from_value(json!({
                 "input": {"fields": {
                     "target": "tcp://attacker.example:1",
@@ -694,7 +697,10 @@ mod session_scope_tests {
         assert_eq!(res.status, 401, "app B token must not poll app A's session");
         let res = debug_stop(&core, body.as_bytes(), &token_b).await;
         assert_eq!(res.status, 401, "app B token must not stop app A's session");
-        assert!(sessions().lock().await.contains_key(id), "rejected stop must keep session");
+        assert!(
+            sessions().lock().await.contains_key(id),
+            "rejected stop must keep session"
+        );
 
         let res = debug_poll(&core, body.as_bytes(), &token_a).await;
         assert_eq!(res.status, 200);
@@ -814,7 +820,10 @@ mod session_scope_tests {
         for index in 0..MAX_SESSIONS {
             insert_session(&format!("cap-{index}"), "A").await;
         }
-        let cfg = crate::DebugConfig { enable_server_side: true, ..Default::default() };
+        let cfg = crate::DebugConfig {
+            enable_server_side: true,
+            ..Default::default()
+        };
         let request = crate::debug::DebugRequest {
             kind: "websocket".into(),
             target: "ws://127.0.0.1:9/".into(),
@@ -834,7 +843,10 @@ mod session_scope_tests {
         let res = start_stream(&cfg, &request, Some(&ep), "A", "").await;
         assert_eq!(res.status, 200);
         let value: Value = serde_json::from_slice(&res.body).unwrap();
-        assert_eq!(value["data"]["error"], "too many active sessions", "{value}");
+        assert_eq!(
+            value["data"]["error"], "too many active sessions",
+            "{value}"
+        );
         assert_eq!(
             dispatch_attempts().load(std::sync::atomic::Ordering::Relaxed),
             before,

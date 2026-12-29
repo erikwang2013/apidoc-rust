@@ -171,8 +171,8 @@ async fn load_pool(
     let channel = connect(cfg, &req.target).await?;
     use tonic_reflection::pb::v1::{
         server_reflection_client::ServerReflectionClient,
-        server_reflection_request::MessageRequest,
-        server_reflection_response::MessageResponse, ServerReflectionRequest,
+        server_reflection_request::MessageRequest, server_reflection_response::MessageResponse,
+        ServerReflectionRequest,
     };
     let mut client = ServerReflectionClient::new(channel);
     let request = ServerReflectionRequest {
@@ -258,7 +258,11 @@ impl Encoder for DynamicEncoder {
     type Item = DynamicMessage;
     type Error = tonic::Status;
 
-    fn encode(&mut self, item: DynamicMessage, dst: &mut EncodeBuf<'_>) -> Result<(), tonic::Status> {
+    fn encode(
+        &mut self,
+        item: DynamicMessage,
+        dst: &mut EncodeBuf<'_>,
+    ) -> Result<(), tonic::Status> {
         item.encode(dst)
             .map_err(|e| tonic::Status::internal(format!("grpc encode failed: {e}")))
     }

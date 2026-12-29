@@ -7,7 +7,10 @@ use syn::{braced, bracketed, Ident, LitBool, LitStr, Token};
 
 /// 通用 key=value 循环：每轮解析 `key = "value"` 交给 `apply`，支持尾逗号。
 /// success/error/header 等纯键值参数共用。
-fn kv_loop(input: ParseStream, mut apply: impl FnMut(Ident, LitStr) -> syn::Result<()>) -> syn::Result<()> {
+fn kv_loop(
+    input: ParseStream,
+    mut apply: impl FnMut(Ident, LitStr) -> syn::Result<()>,
+) -> syn::Result<()> {
     while !input.is_empty() {
         let key: Ident = input.parse()?;
         input.parse::<Token![=]>()?;
@@ -31,7 +34,10 @@ pub struct SuccessArgs {
 
 impl Parse for SuccessArgs {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        let mut out = SuccessArgs { code: None, example: None };
+        let mut out = SuccessArgs {
+            code: None,
+            example: None,
+        };
         kv_loop(input, |key, value| {
             match key.to_string().as_str() {
                 "code" => out.code = Some(value),
@@ -170,7 +176,13 @@ pub struct EventArgs {
 
 impl Parse for EventArgs {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        let mut out = EventArgs { direction: None, name: None, ty: None, desc: None, mock: None };
+        let mut out = EventArgs {
+            direction: None,
+            name: None,
+            ty: None,
+            desc: None,
+            mock: None,
+        };
         kv_loop(input, |key, value| {
             match key.to_string().as_str() {
                 "direction" => out.direction = Some(value),
@@ -204,7 +216,10 @@ pub struct HeaderArgs {
 
 impl Parse for HeaderArgs {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        let mut out = HeaderArgs { name: None, desc: None };
+        let mut out = HeaderArgs {
+            name: None,
+            desc: None,
+        };
         kv_loop(input, |key, value| {
             match key.to_string().as_str() {
                 "name" => out.name = Some(value),

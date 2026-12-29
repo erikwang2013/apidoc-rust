@@ -14,7 +14,12 @@ use serde_json::json;
 #[apidoc::author("erik")]
 #[apidoc::tag("用户管理")]
 #[apidoc::route_param(name = "id", ty = "int", required, desc = "用户 ID")]
-#[apidoc::query(name = "verbose", ty = "bool", default = "false", desc = "是否返回详情")]
+#[apidoc::query(
+    name = "verbose",
+    ty = "bool",
+    default = "false",
+    desc = "是否返回详情"
+)]
 #[apidoc::param(name = "name", ty = "string", required, desc = "用户名")]
 #[apidoc::param(name = "user", ty = "object", children = [
     { name = "id", ty = "int", required },
@@ -62,10 +67,13 @@ fn doc() -> ApiDoc {
     ApiDoc {
         config: ApidocConfig {
             title: "测试文档".into(),
-            description: Some("导出测试".into()), auth: None, apps: Vec::new(),
+            description: Some("导出测试".into()),
+            auth: None,
+            apps: Vec::new(),
             ..Default::default()
         },
-        apps: Vec::new(), endpoints: DocRegistry::collect(),
+        apps: Vec::new(),
+        endpoints: DocRegistry::collect(),
     }
 }
 
@@ -110,8 +118,14 @@ fn typescript_namespaces_interfaces_and_dedup() {
         "export const defaultGroup = {\n  postSecret: '/internal/secret' as const,\n  getHealth: '/health' as const,\n}\n"
     ));
     // 同名派生类型去重：GetOrdersParams / GetOrders2Result
-    assert!(ts.contains("export interface GetOrdersParams {\n  page?: number\n}\n"), "缺 GetOrdersParams");
-    assert!(ts.contains("export interface GetOrders2Result {\n  total: number\n}\n"), "重名类型应加数字后缀");
+    assert!(
+        ts.contains("export interface GetOrdersParams {\n  page?: number\n}\n"),
+        "缺 GetOrdersParams"
+    );
+    assert!(
+        ts.contains("export interface GetOrders2Result {\n  total: number\n}\n"),
+        "重名类型应加数字后缀"
+    );
     // Params：params+querys 合并，children 嵌套对象，必填不加 ?
     assert!(ts.contains(
         "export interface GetUserParams {\n  name: string\n  user?: { id: number; profile?: { bio?: string } }\n  verbose?: boolean\n}\n"
@@ -143,7 +157,10 @@ fn swagger_paths_params_body_responses_and_not_debug_exclusion() {
     let schema = &op["requestBody"]["content"]["application/json"]["schema"];
     assert_eq!(schema["type"], "object");
     assert_eq!(schema["properties"]["user"]["type"], "object");
-    assert_eq!(schema["properties"]["user"]["properties"]["id"]["type"], "integer");
+    assert_eq!(
+        schema["properties"]["user"]["properties"]["id"]["type"],
+        "integer"
+    );
     assert_eq!(
         schema["properties"]["user"]["properties"]["profile"]["properties"]["bio"]["type"],
         "string"
@@ -151,27 +168,66 @@ fn swagger_paths_params_body_responses_and_not_debug_exclusion() {
     // responses：success → 200 + example + schema(returned)；error → 404
     let r200 = &op["responses"]["200"];
     assert_eq!(r200["description"], "OK");
-    assert_eq!(r200["content"]["application/json"]["example"], json!({"id": 1, "name": "alice"}));
-    assert_eq!(r200["content"]["application/json"]["schema"]["properties"]["id"]["type"], "integer");
+    assert_eq!(
+        r200["content"]["application/json"]["example"],
+        json!({"id": 1, "name": "alice"})
+    );
+    assert_eq!(
+        r200["content"]["application/json"]["schema"]["properties"]["id"]["type"],
+        "integer"
+    );
     let r404 = &op["responses"]["404"];
     assert_eq!(r404["description"], "Not Found");
-    assert_eq!(r404["content"]["application/json"]["example"], json!({"error": "not found"}));
+    assert_eq!(
+        r404["content"]["application/json"]["example"],
+        json!({"error": "not found"})
+    );
     // 无 example 的端点也有默认 200
-    assert_eq!(v["paths"]["/health"]["get"]["responses"]["200"]["description"], "OK");
+    assert_eq!(
+        v["paths"]["/health"]["get"]["responses"]["200"]["description"],
+        "OK"
+    );
     // not_debug 端点排除，其余端点照常
-    assert!(v["paths"].get("/internal/secret").is_none(), "not_debug 不应进 swagger");
+    assert!(
+        v["paths"].get("/internal/secret").is_none(),
+        "not_debug 不应进 swagger"
+    );
     assert!(v["paths"].get("/api/orders").is_some());
 }
 
 // —— tester 补充：M5 边界 ——
 
-fn doc_param(name: &'static str, ty: &'static str, required: bool, desc: Option<&'static str>) -> apidoc::DocParam {
-    apidoc::DocParam { name, ty, required, default: None, desc, mock: None, field: None, children: &[] }
+fn doc_param(
+    name: &'static str,
+    ty: &'static str,
+    required: bool,
+    desc: Option<&'static str>,
+) -> apidoc::DocParam {
+    apidoc::DocParam {
+        name,
+        ty,
+        required,
+        default: None,
+        desc,
+        mock: None,
+        field: None,
+        children: &[],
+    }
 }
 
 #[test]
 fn boundary_empty_doc_renders_without_panic() {
-    let d = ApiDoc { config: ApidocConfig { title: "空文档".into(), description: None, auth: None, apps: Vec::new(), ..Default::default() }, apps: Vec::new(), endpoints: vec![] };
+    let d = ApiDoc {
+        config: ApidocConfig {
+            title: "空文档".into(),
+            description: None,
+            auth: None,
+            apps: Vec::new(),
+            ..Default::default()
+        },
+        apps: Vec::new(),
+        endpoints: vec![],
+    };
     assert!(apidoc::export::markdown::render(&d).contains("# 空文档"));
     assert!(apidoc::export::typescript::render(&d).is_empty());
     let v = apidoc::export::swagger::render(&d, "1.0.0");
@@ -189,7 +245,17 @@ fn boundary_swagger_roundtrip_and_mixed_placeholders() {
     };
     ep.route_params.push(doc_param("uid", "int", true, None));
     ep.route_params.push(doc_param("pid", "int", true, None));
-    let d = ApiDoc { config: ApidocConfig { title: "t".into(), description: None, auth: None, apps: Vec::new(), ..Default::default() }, apps: Vec::new(), endpoints: vec![ep] };
+    let d = ApiDoc {
+        config: ApidocConfig {
+            title: "t".into(),
+            description: None,
+            auth: None,
+            apps: Vec::new(),
+            ..Default::default()
+        },
+        apps: Vec::new(),
+        endpoints: vec![ep],
+    };
     let v = apidoc::export::swagger::render(&d, "1.0.0");
     // axum route 依赖 to_string 预序列化：round-trip 必须成功且是合法 JSON
     let s = serde_json::to_string(&v).unwrap();
@@ -197,7 +263,10 @@ fn boundary_swagger_roundtrip_and_mixed_placeholders() {
     assert_eq!(back["openapi"], "3.0.0");
     // :uid 与 {pid} 混合归一，无占位符段原样保留
     let path = "/api/users/{uid}/posts/{pid}/latest";
-    assert!(back["paths"].get(path).is_some(), "混合占位符路径应为 {path}: {s}");
+    assert!(
+        back["paths"].get(path).is_some(),
+        "混合占位符路径应为 {path}: {s}"
+    );
     assert_eq!(back["paths"][path]["get"]["parameters"][0]["name"], "uid");
 }
 
@@ -209,22 +278,41 @@ fn swagger_error_code_outside_4xx_5xx_maps_to_500() {
         method: "POST".into(),
         ..Default::default()
     };
-    ep.error.push(apidoc::DocExample { code: "200", example: "{}" });
+    ep.error.push(apidoc::DocExample {
+        code: "200",
+        example: "{}",
+    });
     let doc = ApiDoc {
-        config: ApidocConfig { title: "t".into(), description: None, auth: None, apps: Vec::new(), ..Default::default() },
-        apps: Vec::new(), endpoints: vec![ep],
+        config: ApidocConfig {
+            title: "t".into(),
+            description: None,
+            auth: None,
+            apps: Vec::new(),
+            ..Default::default()
+        },
+        apps: Vec::new(),
+        endpoints: vec![ep],
     };
     let v = apidoc::export::swagger::render(&doc, "1.0.0");
     let op = &v["paths"]["/api/bad"]["post"];
-    assert_eq!(op["responses"]["500"]["description"], "Internal Server Error");
-    assert!(op["responses"].get("200").is_none(), "2xx 不应出现在 error 响应");
+    assert_eq!(
+        op["responses"]["500"]["description"],
+        "Internal Server Error"
+    );
+    assert!(
+        op["responses"].get("200").is_none(),
+        "2xx 不应出现在 error 响应"
+    );
 }
 
 // —— 转义回归：注解文本是自由字符串，导出产物必须始终合法 ——
 
 fn one_endpoint(ep: apidoc::DocEndpoint) -> ApiDoc {
     ApiDoc {
-        config: ApidocConfig { title: "t".into(), ..Default::default() },
+        config: ApidocConfig {
+            title: "t".into(),
+            ..Default::default()
+        },
         apps: Vec::new(),
         endpoints: vec![ep],
     }
@@ -236,17 +324,44 @@ fn typescript_escapes_url_quotes_and_odd_member_names() {
         url: "/api/it's\nx".into(),
         method: "GET".into(),
         querys: vec![
-            apidoc::DocParam { name: "ok_name", ty: "string", required: false, default: None, desc: None, mock: None, field: None, children: &[] },
-            apidoc::DocParam { name: "user-name", ty: "string", required: false, default: None, desc: None, mock: None, field: None, children: &[] },
+            apidoc::DocParam {
+                name: "ok_name",
+                ty: "string",
+                required: false,
+                default: None,
+                desc: None,
+                mock: None,
+                field: None,
+                children: &[],
+            },
+            apidoc::DocParam {
+                name: "user-name",
+                ty: "string",
+                required: false,
+                default: None,
+                desc: None,
+                mock: None,
+                field: None,
+                children: &[],
+            },
         ],
         ..Default::default()
     };
     let ts = apidoc::export::typescript::render(&one_endpoint(ep));
     // URL 里的单引号/换行转义（键名本身由 pascal 清洗，去掉引号与换行）
-    assert!(ts.contains(r#": '/api/it\'s\nx' as const,"#), "URL 未转义:\n{ts}");
+    assert!(
+        ts.contains(r#": '/api/it\'s\nx' as const,"#),
+        "URL 未转义:\n{ts}"
+    );
     // 合法标识符不加引号，非法成员名加双引号
-    assert!(ts.contains("ok_name?: string"), "合法标识符不应加引号:\n{ts}");
-    assert!(ts.contains(r#""user-name"?: string"#), "非法标识符应加引号:\n{ts}");
+    assert!(
+        ts.contains("ok_name?: string"),
+        "合法标识符不应加引号:\n{ts}"
+    );
+    assert!(
+        ts.contains(r#""user-name"?: string"#),
+        "非法标识符应加引号:\n{ts}"
+    );
 }
 
 #[test]
@@ -258,14 +373,23 @@ fn typescript_group_names_sanitize_and_dedup() {
         ..Default::default()
     };
     let doc = ApiDoc {
-        config: ApidocConfig { title: "t".into(), ..Default::default() },
+        config: ApidocConfig {
+            title: "t".into(),
+            ..Default::default()
+        },
         apps: Vec::new(),
         endpoints: vec![mk("用户 组", "/a"), mk("用户-组", "/b")],
     };
     let ts = apidoc::export::typescript::render(&doc);
     // 空格/连字符不是标识符字符，须剔除；两家清洗后同名则加序号，不能重名声明
-    assert!(ts.contains("export const 用户组 = {"), "命名空间应过标识符清洗:\n{ts}");
-    assert!(ts.contains("export const 用户组2 = {"), "清洗后撞名应加序号:\n{ts}");
+    assert!(
+        ts.contains("export const 用户组 = {"),
+        "命名空间应过标识符清洗:\n{ts}"
+    );
+    assert!(
+        ts.contains("export const 用户组2 = {"),
+        "清洗后撞名应加序号:\n{ts}"
+    );
 }
 
 #[test]
@@ -280,14 +404,22 @@ fn markdown_table_cells_collapse_newlines_and_escape_pipes() {
             default: None,
             desc: Some("第一行\n第二行|带竖线"),
             mock: None,
-            field: None, children: &[],
+            field: None,
+            children: &[],
         }],
         ..Default::default()
     };
     let md = apidoc::export::markdown::render(&one_endpoint(ep));
-    let row = md.lines().find(|l| l.starts_with("| q |")).expect("缺参数行");
+    let row = md
+        .lines()
+        .find(|l| l.starts_with("| q |"))
+        .expect("缺参数行");
     assert_eq!(row, r"| q | string | 否 | - | 第一行 第二行\|带竖线 |");
-    assert_eq!(md.lines().filter(|l| l.starts_with("| q |")).count(), 1, "换行不应拆行");
+    assert_eq!(
+        md.lines().filter(|l| l.starts_with("| q |")).count(),
+        1,
+        "换行不应拆行"
+    );
 }
 
 #[test]
@@ -297,10 +429,16 @@ fn markdown_example_fence_outgrows_backticks_in_body() {
         method: "GET".into(),
         ..Default::default()
     };
-    ep.success.push(apidoc::DocExample { code: "200", example: "{\"a\": \"```json\"}" });
+    ep.success.push(apidoc::DocExample {
+        code: "200",
+        example: "{\"a\": \"```json\"}",
+    });
     let md = apidoc::export::markdown::render(&one_endpoint(ep));
     // 围栏必须长于正文里最长的反引号串，否则示例会提前关掉代码块
-    assert!(md.contains("````json\n{\"a\": \"```json\"}\n````"), "围栏未加长:\n{md}");
+    assert!(
+        md.contains("````json\n{\"a\": \"```json\"}\n````"),
+        "围栏未加长:\n{md}"
+    );
 }
 
 #[test]
@@ -312,10 +450,21 @@ fn swagger_path_params_come_from_url_not_from_annotations() {
     };
     // 注解名与占位符不一致：按 URL 出参，别名只告警不落进 spec
     ep.route_params.push(apidoc::DocParam {
-        name: "user_id", ty: "int", required: true, default: None, desc: None, mock: None, field: None, children: &[],
+        name: "user_id",
+        ty: "int",
+        required: true,
+        default: None,
+        desc: None,
+        mock: None,
+        field: None,
+        children: &[],
     });
     let v = apidoc::export::swagger::render(&one_endpoint(ep), "1.0.0");
     let params = &v["paths"]["/api/user/{id}/orders"]["get"]["parameters"];
     assert_eq!(params[0]["name"], "id", "path 参数应取自 URL 占位符");
-    assert_eq!(params.as_array().unwrap().len(), 1, "对不上 URL 的注解不应落进 spec: {params}");
+    assert_eq!(
+        params.as_array().unwrap().len(),
+        1,
+        "对不上 URL 的注解不应落进 spec: {params}"
+    );
 }

@@ -27,7 +27,11 @@ fn render_endpoint(ep: &DocEndpoint, out: &mut String) {
             "```\n{} {}{}\n```\n\n",
             ep.protocol,
             ep.url,
-            if target.is_empty() { String::new() } else { format!(" → {target}") }
+            if target.is_empty() {
+                String::new()
+            } else {
+                format!(" → {target}")
+            }
         ));
     }
     if !ep.events.is_empty() {

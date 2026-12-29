@@ -4,7 +4,7 @@
 //! source available, plus protox's built-in `google/protobuf/*` well-known
 //! types. Every other import fails — nothing is read from disk or fetched.
 
-use crate::{ensure_input_size, push_fn, render_param, FnNames, Param, MAX_DEPTH};
+use crate::{ensure_input_size, push_fn, render_param, rust_str, FnNames, Param, MAX_DEPTH};
 use prost_types::{
     field_descriptor_proto::{Label, Type},
     DescriptorProto, FieldDescriptorProto, FileDescriptorProto,
@@ -66,19 +66,27 @@ fn parse(source: &str) -> Result<FileDescriptorProto, String> {
     }
 
     let mut resolver = ChainFileResolver::new();
-    resolver.add(InMemorySource { source: source.to_string() });
+    resolver.add(InMemorySource {
+        source: source.to_string(),
+    });
     resolver.add(GoogleFileResolver::new());
     let mut compiler = Compiler::with_file_resolver(resolver);
-    compiler.open_file(ROOT).map_err(|e| format!("proto parse error: {e}"))?;
+    compiler
+        .open_file(ROOT)
+        .map_err(|e| format!("proto parse error: {e}"))?;
     let mut set = compiler.file_descriptor_set();
-    set.file.pop().ok_or_else(|| "proto compiler returned no file".to_string())
+    set.file
+        .pop()
+        .ok_or_else(|| "proto compiler returned no file".to_string())
 }
 
 fn render(file: &FileDescriptorProto, package: Option<&str>) -> String {
     let original_pkg = file.package.clone().unwrap_or_default();
     // `--package` only changes the documented service name; type names in the
     // descriptor still use the original package, so resolution must too.
-    let service_pkg = package.map(str::to_string).unwrap_or_else(|| original_pkg.clone());
+    let service_pkg = package
+        .map(str::to_string)
+        .unwrap_or_else(|| original_pkg.clone());
     let mut messages = HashMap::new();
     collect_messages(&original_pkg, &file.message_type, 0, &mut messages);
 
@@ -97,10 +105,14 @@ fn render(file: &FileDescriptorProto, package: Option<&str>) -> String {
             comments.extend(out_comments);
 
             out.push_str("#[allow(dead_code)]\n");
-            out.push_str(&format!("#[apidoc::title(\"{}\")]\n", method.name()));
             out.push_str(&format!(
-                "#[apidoc::protocol(\"grpc\", target = \"{TARGET}\", service = \"{full_service}\", method = \"{}\")]\n",
-                method.name()
+                "#[apidoc::title(\"{}\")]\n",
+                rust_str(method.name())
+            ));
+            out.push_str(&format!(
+                "#[apidoc::protocol(\"grpc\", target = \"{TARGET}\", service = \"{}\", method = \"{}\")]\n",
+                rust_str(&full_service),
+                rust_str(method.name())
             ));
             for p in &params {
                 out.push_str(&render_param("param", p, true));
@@ -225,5 +237,8 @@ fn type_name_of(field: &FieldDescriptorProto) -> &str {
 }
 
 fn is_map_entry(msg: &&DescriptorProto) -> bool {
-    msg.options.as_ref().and_then(|o| o.map_entry).unwrap_or(false)
+    msg.options
+        .as_ref()
+        .and_then(|o| o.map_entry)
+        .unwrap_or(false)
 }

@@ -18,10 +18,13 @@ fn endpoint_json_field_names_are_exact() {
     let doc = ApiDoc {
         config: ApidocConfig {
             title: "t".into(),
-            description: None, auth: None, apps: Vec::new(),
+            description: None,
+            auth: None,
+            apps: Vec::new(),
             ..Default::default()
         },
-        apps: Vec::new(), endpoints: DocRegistry::collect(),
+        apps: Vec::new(),
+        endpoints: DocRegistry::collect(),
     };
     let v: Value = serde_json::to_value(&doc).unwrap();
 
@@ -38,7 +41,9 @@ fn endpoint_json_field_names_are_exact() {
     // headers 为空 → 省略；其余固定字段恒存在
     assert!(ep.get("headers").is_none());
     assert_eq!(ep["method"], "PUT");
-    for key in ["title", "desc", "url", "method", "params", "querys", "returned"] {
+    for key in [
+        "title", "desc", "url", "method", "params", "querys", "returned",
+    ] {
         assert!(ep.get(key).is_some(), "missing key {key}");
     }
 
@@ -81,7 +86,8 @@ fn config_description_serializes_when_present() {
             apps: Vec::new(),
             ..Default::default()
         },
-        apps: Vec::new(), endpoints: Vec::new(),
+        apps: Vec::new(),
+        endpoints: Vec::new(),
     };
     let v = serde_json::to_value(doc).unwrap();
     assert_eq!(v["config"], json!({"title": "t", "description": "d"}));

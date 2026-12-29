@@ -97,7 +97,8 @@ pub fn header(args: TokenStream, item: TokenStream) -> TokenStream {
     }
     let name = args.name.as_ref().unwrap();
     let desc = opt_lit(&args.desc);
-    let frag = quote! { apidoc::DocFragment::Header(apidoc::DocHeader { name: #name, desc: #desc }) };
+    let frag =
+        quote! { apidoc::DocFragment::Header(apidoc::DocHeader { name: #name, desc: #desc }) };
     emit_many("header", item_fn, vec![frag])
 }
 
@@ -124,18 +125,19 @@ pub fn error(args: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn not_debug(args: TokenStream, item: TokenStream) -> TokenStream {
     if !args.is_empty() {
-        return syn::Error::new(
-            Span::call_site(),
-            "apidoc::not_debug takes no arguments",
-        )
-        .to_compile_error()
-        .into();
+        return syn::Error::new(Span::call_site(), "apidoc::not_debug takes no arguments")
+            .to_compile_error()
+            .into();
     }
     let item_fn = match parse_item_fn("not_debug", item) {
         Ok(f) => f,
         Err(e) => return e.to_compile_error().into(),
     };
-    emit_many("not_debug", item_fn, vec![quote! { apidoc::DocFragment::NotDebug }])
+    emit_many(
+        "not_debug",
+        item_fn,
+        vec![quote! { apidoc::DocFragment::NotDebug }],
+    )
 }
 
 #[proc_macro_attribute]
@@ -328,23 +330,33 @@ pub fn event(args: TokenStream, item: TokenStream) -> TokenStream {
     if dir != "in" && dir != "out" {
         return syn::Error::new(
             direction.span(),
-            format!("apidoc::event direction must be `in` or `out`, got `{}`", direction.value()),
+            format!(
+                "apidoc::event direction must be `in` or `out`, got `{}`",
+                direction.value()
+            ),
         )
         .to_compile_error()
         .into();
     }
     let dir_lit = LitStr::new(&dir, direction.span());
     let Some(name) = args.name.as_ref() else {
-        return syn::Error::new(Span::call_site(), "apidoc::event requires a non-empty `name`")
-            .to_compile_error()
-            .into();
+        return syn::Error::new(
+            Span::call_site(),
+            "apidoc::event requires a non-empty `name`",
+        )
+        .to_compile_error()
+        .into();
     };
     if name.value().trim().is_empty() {
         return syn::Error::new(name.span(), "apidoc::event requires a non-empty `name`")
             .to_compile_error()
             .into();
     }
-    let ty = args.ty.as_ref().cloned().unwrap_or_else(|| LitStr::new("json", name.span()));
+    let ty = args
+        .ty
+        .as_ref()
+        .cloned()
+        .unwrap_or_else(|| LitStr::new("json", name.span()));
     let desc = opt_lit(&args.desc);
     let mock = opt_lit(&args.mock);
     let frag = quote! {
@@ -414,9 +426,10 @@ fn simple_fragment(kind: &str, args: TokenStream, item: TokenStream) -> TokenStr
     let lit = parse_macro_input!(args as LitStr);
     let value = lit.value();
     let err = match kind {
-        "url" if !value.starts_with('/') => {
-            Some(syn::Error::new(lit.span(), "apidoc::url must start with '/'"))
-        }
+        "url" if !value.starts_with('/') => Some(syn::Error::new(
+            lit.span(),
+            "apidoc::url must start with '/'",
+        )),
         "method" if !HTTP_METHODS.contains(&value.as_str()) => Some(syn::Error::new(
             lit.span(),
             format!(
@@ -424,10 +437,9 @@ fn simple_fragment(kind: &str, args: TokenStream, item: TokenStream) -> TokenStr
                 HTTP_METHODS, value
             ),
         )),
-        "group" | "author" | "ref" | "app" | "table" if value.trim().is_empty() => Some(syn::Error::new(
-            lit.span(),
-            format!("apidoc::{kind} must not be empty"),
-        )),
+        "group" | "author" | "ref" | "app" | "table" if value.trim().is_empty() => Some(
+            syn::Error::new(lit.span(), format!("apidoc::{kind} must not be empty")),
+        ),
         _ => None,
     };
     if let Some(err) = err {
@@ -495,7 +507,10 @@ fn parse_item_fn(kind: &str, item: TokenStream) -> syn::Result<ItemFn> {
 fn doc_param_expr(args: &ParamArgs) -> proc_macro2::TokenStream {
     // 子参数允许省略 name（顶层在 param_fragment 里已校验非空）
     let name = args.name.as_ref().map(|l| l.value()).unwrap_or_default();
-    let ty = args.ty.as_ref().map_or_else(|| "string".to_string(), |l| l.value());
+    let ty = args
+        .ty
+        .as_ref()
+        .map_or_else(|| "string".to_string(), |l| l.value());
     let required = args.required;
     let default = opt_lit(&args.default);
     let desc = opt_lit(&args.desc);
@@ -575,7 +590,10 @@ fn litstr_fragment(kind: &str, args: TokenStream, item: TokenStream) -> TokenStr
         }
     }
     let variant = variant_ident(kind);
-    let frags = lits.iter().map(|lit| quote! { apidoc::DocFragment::#variant(#lit) }).collect();
+    let frags = lits
+        .iter()
+        .map(|lit| quote! { apidoc::DocFragment::#variant(#lit) })
+        .collect();
     emit_many(kind, item_fn, frags)
 }
 
@@ -598,9 +616,7 @@ fn litstr_list(args: TokenStream) -> syn::Result<Vec<LitStr>> {
 fn validate_lit(kind: &str, lit: &LitStr) -> Option<syn::Error> {
     let v = lit.value();
     match kind {
-        "response_status"
-            if v.parse::<u16>().map_or(true, |n| !(100..=599).contains(&n)) =>
-        {
+        "response_status" if v.parse::<u16>().map_or(true, |n| !(100..=599).contains(&n)) => {
             Some(syn::Error::new(
                 lit.span(),
                 format!(
@@ -623,14 +639,15 @@ fn example_fragment(kind: &str, args: TokenStream, item: TokenStream) -> TokenSt
         Err(e) => return e.to_compile_error().into(),
     };
     let Some(code) = args.code.as_ref() else {
-        return syn::Error::new(
-            Span::call_site(),
-            format!("apidoc::{kind} requires `code`"),
-        )
-        .to_compile_error()
-        .into();
+        return syn::Error::new(Span::call_site(), format!("apidoc::{kind} requires `code`"))
+            .to_compile_error()
+            .into();
     };
-    if code.value().parse::<u16>().map_or(true, |n| !(100..=599).contains(&n)) {
+    if code
+        .value()
+        .parse::<u16>()
+        .map_or(true, |n| !(100..=599).contains(&n))
+    {
         return syn::Error::new(
             code.span(),
             format!(
@@ -655,4 +672,3 @@ fn example_fragment(kind: &str, args: TokenStream, item: TokenStream) -> TokenSt
     };
     emit_many(kind, item_fn, vec![frag])
 }
-

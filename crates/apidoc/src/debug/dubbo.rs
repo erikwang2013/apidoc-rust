@@ -52,7 +52,10 @@ pub async fn execute(
 
     let body = encode_request(&service, &version, &method, &types_desc, &args)?;
     if body.len() > cfg.max_bytes {
-        return Err(format!("dubbo request exceeds max_bytes ({})", cfg.max_bytes));
+        return Err(format!(
+            "dubbo request exceeds max_bytes ({})",
+            cfg.max_bytes
+        ));
     }
     // 直连优先（opts.target 也覆盖 req.target）；都没有才查注册中心。
     let direct = opt(req, ep, "target")
@@ -288,8 +291,8 @@ fn exception_message(value: &Value) -> String {
 /// 注册中心 host 与选出的 provider 后面都会再走一次 `guard::check_host`。
 async fn resolve_provider(cfg: &DebugConfig, registry: &str) -> Result<String, String> {
     // shortcut: Nacos 认证（userinfo/accessToken）未支持，接入受保护注册中心时再加。
-    let url = reqwest::Url::parse(registry)
-        .map_err(|e| format!("invalid dubbo registry URL: {e}"))?;
+    let url =
+        reqwest::Url::parse(registry).map_err(|e| format!("invalid dubbo registry URL: {e}"))?;
     if url.scheme() != "nacos" {
         return Err(format!(
             "unsupported dubbo registry scheme `{}` (only nacos:// is supported)",
@@ -365,12 +368,15 @@ async fn resolve_provider(cfg: &DebugConfig, registry: &str) -> Result<String, S
         .map_err(|e| format!("nacos response read failed: {}", e.without_url()))?
     {
         if bytes.len() + chunk.len() > cfg.max_bytes {
-            return Err(format!("nacos response exceeds max_bytes ({})", cfg.max_bytes));
+            return Err(format!(
+                "nacos response exceeds max_bytes ({})",
+                cfg.max_bytes
+            ));
         }
         bytes.extend_from_slice(&chunk);
     }
-    let data: Value = serde_json::from_slice(&bytes)
-        .map_err(|e| format!("invalid nacos response: {e}"))?;
+    let data: Value =
+        serde_json::from_slice(&bytes).map_err(|e| format!("invalid nacos response: {e}"))?;
     let hosts = data
         .get("hosts")
         .and_then(Value::as_array)

@@ -7,12 +7,23 @@ use serde_json::Value;
 #[apidoc::title("聊天")]
 #[apidoc::protocol("websocket", target = "wss://example.com/chat", room = "lobby")]
 #[apidoc::event(direction = "out", name = "join", ty = "json", desc = "加入房间")]
-#[apidoc::event(direction = "in", name = "message", ty = "json", desc = "收到消息", mock = "{\"text\":\"hi\"}")]
+#[apidoc::event(
+    direction = "in",
+    name = "message",
+    ty = "json",
+    desc = "收到消息",
+    mock = "{\"text\":\"hi\"}"
+)]
 fn chat() {}
 
 #[allow(dead_code)]
 #[apidoc::title("SayHello")]
-#[apidoc::protocol("grpc", target = "http://127.0.0.1:50051", service = "helloworld.Greeter", method = "SayHello")]
+#[apidoc::protocol(
+    "grpc",
+    target = "http://127.0.0.1:50051",
+    service = "helloworld.Greeter",
+    method = "SayHello"
+)]
 #[apidoc::param(name = "name", ty = "string", field = "1", required)]
 #[apidoc::returned(name = "message", ty = "string", field = "1")]
 fn say_hello() {}
@@ -38,7 +49,11 @@ fn ws_alias() {}
 
 #[allow(dead_code)]
 #[apidoc::title("gRPC 别名")]
-#[apidoc::grpc(target = "http://127.0.0.1:50051", service = "helloworld.Greeter", method = "SayHello")]
+#[apidoc::grpc(
+    target = "http://127.0.0.1:50051",
+    service = "helloworld.Greeter",
+    method = "SayHello"
+)]
 #[apidoc::param(name = "name", ty = "string", field = "1", required)]
 fn grpc_alias() {}
 
@@ -58,7 +73,10 @@ fn binary_alias() {}
 fn iso_alias() {}
 
 fn ep<'a>(doc: &'a ApiDoc, title: &str) -> &'a apidoc::DocEndpoint {
-    doc.endpoints.iter().find(|e| e.title == title).expect("endpoint not found")
+    doc.endpoints
+        .iter()
+        .find(|e| e.title == title)
+        .expect("endpoint not found")
 }
 
 #[test]
@@ -66,8 +84,14 @@ fn protocol_opts_and_events_aggregate() {
     let doc = DocRegistry::collect_doc(ApidocConfig::default());
     let chat = ep(&doc, "聊天");
     assert_eq!(chat.protocol, "websocket");
-    assert_eq!(chat.protocol_opts.get("target").map(String::as_str), Some("wss://example.com/chat"));
-    assert_eq!(chat.protocol_opts.get("room").map(String::as_str), Some("lobby"));
+    assert_eq!(
+        chat.protocol_opts.get("target").map(String::as_str),
+        Some("wss://example.com/chat")
+    );
+    assert_eq!(
+        chat.protocol_opts.get("room").map(String::as_str),
+        Some("lobby")
+    );
     assert_eq!(chat.events.len(), 2);
     assert_eq!(chat.events[0].direction, "out");
     assert_eq!(chat.events[0].name, "join");
@@ -82,7 +106,10 @@ fn field_number_lands_on_param_and_returned() {
     let doc = DocRegistry::collect_doc(ApidocConfig::default());
     let hello = ep(&doc, "SayHello");
     assert_eq!(hello.protocol, "grpc");
-    assert_eq!(hello.protocol_opts.get("service").map(String::as_str), Some("helloworld.Greeter"));
+    assert_eq!(
+        hello.protocol_opts.get("service").map(String::as_str),
+        Some("helloworld.Greeter")
+    );
     assert_eq!(hello.params[0].field, Some("1"));
     assert_eq!(hello.returned[0].field, Some("1"));
 }
@@ -97,10 +124,16 @@ fn alias_normalizes_to_canonical_kind() {
 fn default_http_output_omits_protocol_fields() {
     let doc = DocRegistry::collect_doc(ApidocConfig::default());
     let plain = serde_json::to_value(ep(&doc, "普通 HTTP")).unwrap();
-    assert!(plain.get("protocol").is_none(), "http 默认协议不应出现 protocol 字段");
+    assert!(
+        plain.get("protocol").is_none(),
+        "http 默认协议不应出现 protocol 字段"
+    );
     assert!(plain.get("protocol_opts").is_none());
     assert!(plain.get("events").is_none());
-    assert!(plain["params"][0].get("field").is_none(), "未设置 field 时不应出现字段");
+    assert!(
+        plain["params"][0].get("field").is_none(),
+        "未设置 field 时不应出现字段"
+    );
 
     let chat = serde_json::to_value(ep(&doc, "聊天")).unwrap();
     assert_eq!(chat["protocol"], "websocket");
@@ -113,8 +146,14 @@ fn per_protocol_aliases_expand_to_protocol_fragment() {
     let doc = DocRegistry::collect_doc(ApidocConfig::default());
     let ws = ep(&doc, "WS 别名");
     assert_eq!(ws.protocol, "websocket");
-    assert_eq!(ws.protocol_opts.get("target").map(String::as_str), Some("wss://example.com/alias"));
-    assert_eq!(ws.protocol_opts.get("room").map(String::as_str), Some("lobby"));
+    assert_eq!(
+        ws.protocol_opts.get("target").map(String::as_str),
+        Some("wss://example.com/alias")
+    );
+    assert_eq!(
+        ws.protocol_opts.get("room").map(String::as_str),
+        Some("lobby")
+    );
     assert_eq!(ws.events.len(), 1);
 
     let grpc = ep(&doc, "gRPC 别名");
@@ -125,7 +164,10 @@ fn per_protocol_aliases_expand_to_protocol_fragment() {
     assert_eq!(ep(&doc, "HTTP Binary 别名").protocol, "http-binary");
     let iso = ep(&doc, "ISO 别名");
     assert_eq!(iso.protocol, "iso8583");
-    assert_eq!(iso.protocol_opts.get("mti").map(String::as_str), Some("0200"));
+    assert_eq!(
+        iso.protocol_opts.get("mti").map(String::as_str),
+        Some("0200")
+    );
 }
 
 #[test]

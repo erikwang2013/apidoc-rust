@@ -10,7 +10,10 @@ fn proto_snapshot_is_stable() {
 fn proto_package_override_only_changes_the_service_name() {
     let generated =
         proto::generate(include_str!("fixtures/helloworld.proto"), Some("acme.api")).unwrap();
-    assert!(generated.contains(r#"service = "acme.api.Greeter""#), "{generated}");
+    assert!(
+        generated.contains(r#"service = "acme.api.Greeter""#),
+        "{generated}"
+    );
     assert!(generated.contains(r#"ty = "string", field = "1", required"#));
 }
 
@@ -30,9 +33,18 @@ message Req {
 service S { rpc Call (Req) returns (Child); }
 "#;
     let generated = proto::generate(source, None).unwrap();
-    assert!(generated.contains("// TODO: map unsupported: field `labels`"), "{generated}");
-    assert!(generated.contains("// TODO: oneof unsupported: field `a`"), "{generated}");
-    assert!(generated.contains("// TODO: oneof unsupported: field `b`"), "{generated}");
+    assert!(
+        generated.contains("// TODO: map unsupported: field `labels`"),
+        "{generated}"
+    );
+    assert!(
+        generated.contains("// TODO: oneof unsupported: field `a`"),
+        "{generated}"
+    );
+    assert!(
+        generated.contains("// TODO: oneof unsupported: field `b`"),
+        "{generated}"
+    );
     assert!(generated.contains("fn call() {"), "{generated}");
 }
 
@@ -46,7 +58,10 @@ message M { google.protobuf.Timestamp at = 1; }
 service S { rpc Call (M) returns (M); }
 "#;
     let generated = proto::generate(source, None).unwrap();
-    assert!(generated.contains(r#"name = "at", ty = "object", field = "1""#), "{generated}");
+    assert!(
+        generated.contains(r#"name = "at", ty = "object", field = "1""#),
+        "{generated}"
+    );
 }
 
 #[test]
@@ -54,7 +69,10 @@ fn proto_rejects_non_builtin_imports_without_reading_them() {
     for path in ["http://evil.example/x.proto", "../shared.proto"] {
         let source = format!("syntax = \"proto3\";\nimport \"{path}\";\n");
         let err = proto::generate(&source, None).unwrap_err();
-        assert!(err.contains("line 2") && err.contains("not supported"), "{err}");
+        assert!(
+            err.contains("line 2") && err.contains("not supported"),
+            "{err}"
+        );
     }
 }
 
@@ -77,6 +95,45 @@ fn deeply_nested_proto_messages_stay_bounded() {
 fn thrift_snapshot_is_stable() {
     let generated = thrift_idl::generate(include_str!("fixtures/service.thrift")).unwrap();
     assert_eq!(generated, include_str!("fixtures/service.rs"));
+}
+
+#[test]
+fn proto_package_override_is_escaped() {
+    let source = r#"
+syntax = "proto3";
+package demo;
+message M { string id = 1; }
+service S { rpc Call (M) returns (M); }
+"#;
+    let evil = "pkg\")\nfn injected() {}\n//";
+    let generated = proto::generate(source, Some(evil)).unwrap();
+    assert!(
+        !generated.lines().any(|l| l.starts_with("fn injected")),
+        "{generated}"
+    );
+    assert!(
+        generated.contains(r#"service = "pkg\")\nfn injected() {}\n//.S""#),
+        "{generated}"
+    );
+}
+
+#[test]
+fn thrift_include_is_escaped_and_keeps_utf8() {
+    let generated =
+        thrift_idl::generate("include \"x\\nfn injected() {}\"\ninclude \"共享.thrift\"\n")
+            .unwrap();
+    assert!(
+        !generated.lines().any(|l| l.starts_with("fn injected")),
+        "{generated}"
+    );
+    assert!(
+        generated.contains(r#"// include "x\nfn injected() {}" not expanded"#),
+        "{generated}"
+    );
+    assert!(
+        generated.contains(r#"// include "共享.thrift" not expanded"#),
+        "{generated}"
+    );
 }
 
 #[test]
@@ -109,11 +166,18 @@ fn cli_writes_the_generated_file() {
         .status()
         .unwrap();
     assert!(status.success());
-    assert_eq!(std::fs::read_to_string(&output).unwrap(), include_str!("fixtures/helloworld.rs"));
+    assert_eq!(
+        std::fs::read_to_string(&output).unwrap(),
+        include_str!("fixtures/helloworld.rs")
+    );
 
     // Missing --out is a usage error, not a panic.
-    let status =
-        std::process::Command::new(bin).arg("proto").arg("--in").arg(&input).status().unwrap();
+    let status = std::process::Command::new(bin)
+        .arg("proto")
+        .arg("--in")
+        .arg(&input)
+        .status()
+        .unwrap();
     assert!(!status.success());
     std::fs::remove_dir_all(&dir).ok();
 }

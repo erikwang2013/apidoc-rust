@@ -57,12 +57,18 @@ async fn mock(expected_asdu: Vec<u8>, response_asdu: Vec<u8>) -> (SocketAddr, Jo
     let handle = tokio::spawn(async move {
         let (mut stream, _) = listener.accept().await.unwrap();
         assert_eq!(read_apdu(&mut stream).await, vec![0x07, 0x00, 0x00, 0x00]);
-        stream.write_all(&[0x68, 0x04, 0x0B, 0x00, 0x00, 0x00]).await.unwrap();
+        stream
+            .write_all(&[0x68, 0x04, 0x0B, 0x00, 0x00, 0x00])
+            .await
+            .unwrap();
 
         let request = read_apdu(&mut stream).await;
         assert_eq!(&request[..4], &[0x00, 0x00, 0x00, 0x00], "I-frame SEQ=0");
         assert_eq!(&request[4..], expected_asdu.as_slice());
-        stream.write_all(&i_frame(0, 1, &response_asdu)).await.unwrap();
+        stream
+            .write_all(&i_frame(0, 1, &response_asdu))
+            .await
+            .unwrap();
     });
     (addr, handle)
 }
@@ -112,11 +118,7 @@ async fn single_point_read_uses_ioa() {
         &cfg(),
         &req(
             format!("iec104://{addr}"),
-            &[
-                ("operation", "read"),
-                ("ioa", "5"),
-                ("duration_ms", "500"),
-            ],
+            &[("operation", "read"), ("ioa", "5"), ("duration_ms", "500")],
         ),
         None,
     )

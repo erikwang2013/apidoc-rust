@@ -11,7 +11,10 @@ const USAGE: &str = "usage:
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if matches!(args.first().map(String::as_str), Some("-h" | "--help" | "help")) {
+    if matches!(
+        args.first().map(String::as_str),
+        Some("-h" | "--help" | "help")
+    ) {
         println!("{USAGE}");
         return ExitCode::SUCCESS;
     }
@@ -32,7 +35,9 @@ fn run(args: &[String]) -> Result<(), String> {
     let mut i = 1;
     while i < args.len() {
         let flag = args[i].as_str();
-        let value = args.get(i + 1).ok_or_else(|| format!("{flag} needs a value"))?;
+        let value = args
+            .get(i + 1)
+            .ok_or_else(|| format!("{flag} needs a value"))?;
         match flag {
             "--in" => input = Some(value),
             "--out" => output = Some(value),
@@ -44,7 +49,9 @@ fn run(args: &[String]) -> Result<(), String> {
     let input = input.ok_or("missing --in")?;
     let output = output.ok_or("missing --out")?;
 
-    let size = fs::metadata(input).map_err(|e| format!("{input}: {e}"))?.len();
+    let size = fs::metadata(input)
+        .map_err(|e| format!("{input}: {e}"))?
+        .len();
     if size > MAX_INPUT as u64 {
         return Err(format!("{input}: {size} bytes, the limit is 1 MiB"));
     }

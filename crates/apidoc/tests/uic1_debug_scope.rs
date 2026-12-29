@@ -43,12 +43,7 @@ fn app() -> axum::Router {
     })
 }
 
-async fn send(
-    app: &axum::Router,
-    path: &str,
-    body: Value,
-    token: &str,
-) -> (StatusCode, Value) {
+async fn send(app: &axum::Router, path: &str, body: Value, token: &str) -> (StatusCode, Value) {
     let mut builder = Request::builder()
         .method("POST")
         .uri(path)
@@ -62,8 +57,13 @@ async fn send(
         .await
         .unwrap();
     let status = response.status();
-    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
-    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
 }
 
 async fn login(app: &axum::Router, app_key: &str, password: &str) -> String {
@@ -112,7 +112,11 @@ async fn debug_rejects_cross_app_and_mismatched_app_key() {
             &token_a,
         )
         .await;
-        assert_eq!(status, StatusCode::UNAUTHORIZED, "{endpoint}: cross-app token accepted: {resp}");
+        assert_eq!(
+            status,
+            StatusCode::UNAUTHORIZED,
+            "{endpoint}: cross-app token accepted: {resp}"
+        );
 
         // 令牌 A + 端点 B 但客户端 appKey 谎报 A → 404：不一致即拒绝。
         let (status, resp) = send(
@@ -122,7 +126,11 @@ async fn debug_rejects_cross_app_and_mismatched_app_key() {
             &token_a,
         )
         .await;
-        assert_eq!(status, StatusCode::NOT_FOUND, "{endpoint}: mismatched appKey accepted: {resp}");
+        assert_eq!(
+            status,
+            StatusCode::NOT_FOUND,
+            "{endpoint}: mismatched appKey accepted: {resp}"
+        );
 
         // 令牌 A + 端点 A → 守卫通过；调试未启用/未编译时仍是 ok:false 的 200。
         let (status, resp) = send(
@@ -132,7 +140,11 @@ async fn debug_rejects_cross_app_and_mismatched_app_key() {
             &token_a,
         )
         .await;
-        assert_eq!(status, StatusCode::OK, "{endpoint}: same-app token rejected: {resp}");
+        assert_eq!(
+            status,
+            StatusCode::OK,
+            "{endpoint}: same-app token rejected: {resp}"
+        );
         assert_eq!(resp["data"]["ok"], false);
     }
 }

@@ -58,7 +58,11 @@ where
         }
     };
     if first.get("op").and_then(|v| v.as_str()) != Some("connect") {
-        send_error(&mut socket, "first control frame must be {\"op\":\"connect\"}").await;
+        send_error(
+            &mut socket,
+            "first control frame must be {\"op\":\"connect\"}",
+        )
+        .await;
         return;
     }
     let req: super::DebugRequest = match serde_json::from_value(first) {
@@ -78,7 +82,11 @@ where
             return;
         }
     };
-    if socket.send_text(r#"{"type":"open"}"#.to_string()).await.is_err() {
+    if socket
+        .send_text(r#"{"type":"open"}"#.to_string())
+        .await
+        .is_err()
+    {
         session.close().await;
         socket.close().await;
         return;
@@ -218,11 +226,19 @@ mod tests {
         })
         .await;
         let lines = out.lock().unwrap();
-        assert_eq!(lines.first().map(String::as_str), Some(r#"{"type":"open"}"#));
+        assert_eq!(
+            lines.first().map(String::as_str),
+            Some(r#"{"type":"open"}"#)
+        );
         assert!(
-            lines.iter().any(|l| l.contains(r#""type":"frame""#) && l.contains(r#""data":"hi""#)),
+            lines
+                .iter()
+                .any(|l| l.contains(r#""type":"frame""#) && l.contains(r#""data":"hi""#)),
             "{lines:?}"
         );
-        assert!(lines.iter().any(|l| l.contains(r#""type":"close""#)), "{lines:?}");
+        assert!(
+            lines.iter().any(|l| l.contains(r#""type":"close""#)),
+            "{lines:?}"
+        );
     }
 }

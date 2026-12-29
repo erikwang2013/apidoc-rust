@@ -68,14 +68,14 @@ Enfoque de implementación de apidoc-rust:
 
 - **Exportación en cuatro formatos** (`crates/apidoc/src/export/`): markdown / typescript / swagger (OpenAPI 3.0.0) / AsyncAPI 2.6 (P6); el crate central proporciona `export::markdown::render` / `export::typescript::render` / `export::swagger::render` / `export::asyncapi::render`
 - **Rutas de exportación**: los adaptadores añaden `GET /apidoc/export?format=md|ts|swagger|asyncapi`, formato desconocido → 400; Content-Type: `text/markdown` / `application/typescript` / `application/json`
-- **markdown**: índice por grupos + tabla de parámetros + bloque de respuesta; **typescript**: genera los tipos `{Name}Params` / `{Name}Result` por namespace de grupo, las interfaces sin grupo caen en `defaultGroup` (`default` es palabra reservada de TS); **swagger**: `info.version` prefiere `ApidocConfig.version` y recurre a la versión del paquete de Cargo (actualmente 2.2.1)
+- **markdown**: índice por grupos + tabla de parámetros + bloque de respuesta; **typescript**: genera los tipos `{Name}Params` / `{Name}Result` por namespace de grupo, las interfaces sin grupo caen en `defaultGroup` (`default` es palabra reservada de TS); **swagger**: `info.version` prefiere `ApidocConfig.version` y recurre a la versión del paquete de Cargo (actualmente 2.2.2)
 - **Adaptador actix-web** (`crates/apidoc/src/actix.rs`): funcionalidad 1:1 con el adaptador axum — `apidoc_routes(ApidocConfig) -> Scope` monta /apidoc, /apidoc/api.json, /apidoc/mock, /apidoc/export, `cors_layer(CorsConfig)` permite CORS
 - **UI compartida**: la UI de documentación (`src/ui.html`) sube al crate central, exportada como `pub const UI_HTML`, ambos adaptadores referencian la misma copia (seguro para el empaquetado de publicación)
 
 ### Implementado (M6)
 
 - **Autenticación con contraseña (M6a)**: con `AuthConfig { enable, password, secret_key, expire }` activado, el cliente llama a `POST /apidoc/auth` (cuerpo JSON `{"password": "...", "appKey": "..."}`) para obtener un token; las rutas de datos `/apidoc/api.json`, `/apidoc/export`, `/apidoc/mock` requieren `?token=xxx`; token ausente/expirado/incorrecto → 401 y la UI de documentación muestra una máscara de contraseña. La contraseña viaja en el cuerpo de la petición (nunca en la URL, los logs ni el historial del navegador), se compara en tiempo constante en el servidor y nunca se hashea en el cliente. El token es un token firmado sin estado `base64url(payload).base64url(HMAC-SHA256(payload))` con payload `{"exp": …}`; su clave de firma se deriva de `secret_key` y de la credencial, por lo que cambiar la contraseña invalida todos los tokens emitidos. Los tokens usan solo caracteres seguros para URL, así que encajan directamente en los enlaces para compartir
-- **Línea roja de seguridad de la autenticación**: `password` / `secret_key` nunca se serializan; la salida api.json es byte a byte idéntica a la de autenticación desactivada; con auth desactivado, `/apidoc/auth` devuelve 404 y las rutas de datos pasan directamente; si una aplicación configura su propia contraseña, esta prevalece sobre la global, y una contraseña vacía (global o por aplicación) siempre falla de forma segura, tanto al emitir como al verificar; `secret_key` recurre a una **clave aleatoria por proceso** (los tokens mueren al reiniciar; no existe ninguna clave por defecto pública); `expire` es 86400 segundos por defecto; los inicios de sesión fallidos repetidos se responden con backoff exponencial (sin penalización para los 3 primeros, luego 1s → 2s → … con tope de 60s, reiniciado tras un éxito); cada respuesta con credenciales/token lleva `Cache-Control: no-store`
+- **Línea roja de seguridad de la autenticación**: `password` / `secret_key` nunca se serializan; la salida api.json es byte a byte idéntica a la de autenticación desactivada; con auth desactivado, `/apidoc/auth` devuelve 404 y las rutas de datos pasan directamente; si una aplicación configura su propia contraseña, esta prevalece sobre la global, y una contraseña vacía (global o por aplicación) siempre falla de forma segura, tanto al emitir como al verificar; `secret_key` recurre a una **clave aleatoria por proceso** (los tokens mueren al reiniciar; no existe ninguna clave por defecto pública); `expire` es 86400 segundos por defecto; los inicios de sesión fallidos repetidos se responden con backoff exponencial (sin penalización para los 3 primeros, luego 1s → 2s → … con tope de 10s, reiniciado tras un éxito); cada respuesta con credenciales/token lleva `Cache-Control: no-store`
 - **Múltiples aplicaciones y versiones (M6b)**: `ApidocConfig.apps: Vec<AppConfig>` (`key` / `title` / `items` subversiones recursivas / `password`) configura el árbol de aplicaciones; `#[apidoc::app("key")]` cuelga la interfaz en la aplicación de esa key y las interfaces sin key caen en la aplicación por defecto; la salida api.json añade el árbol `doc.apps`; aparece un selector de aplicación/versión en la parte superior de la UI y los tokens se guardan en localStorage separados por appKey (distintas aplicaciones pueden tener contraseñas independientes)
 
 ### Implementado (v2)
@@ -143,7 +143,7 @@ Salvo `websocket`, los ejecutores de streaming aún no están conectados a sesio
 ```
 apidoc-rust/
 ├── Cargo.toml                 # configuración del workspace (resolver 2)
-├── VERSION                    # versión del proyecto (v2.2.1)
+├── VERSION                    # versión del proyecto (v2.2.2)
 ├── crates/
 │   ├── apidoc/                # núcleo de ejecución (agnóstico al framework)
 │   │   ├── src/lib.rs         # modelo de datos + agregación DocRegistry + api.json + UI_HTML + UiMode
@@ -304,7 +304,7 @@ GET /apidoc/export?format=asyncapi  # AsyncAPI 2.6 event/streaming spec (applica
 
 - **markdown**: ideal para pegar en el Wiki del proyecto / notas de versión, índice por grupos, cada interfaz con tabla de parámetros y bloque de respuesta;
 - **typescript**: el front puede pegar directamente las definiciones de tipos; las interfaces sin grupo caen en el namespace `defaultGroup` (`default` es palabra reservada de TS, no puede usarse como identificador);
-- **swagger**: `info.version` toma `ApidocConfig.version` (la versión documentada de la API) y, si no está, recurre a la versión del paquete apidoc-rust (actualmente 2.2.1); los parámetros de ruta provienen de la plantilla de URL, por lo que la especificación se importa directamente en Swagger UI o en un generador de código.
+- **swagger**: `info.version` toma `ApidocConfig.version` (la versión documentada de la API) y, si no está, recurre a la versión del paquete apidoc-rust (actualmente 2.2.2); los parámetros de ruta provienen de la plantilla de URL, por lo que la especificación se importa directamente en Swagger UI o en un generador de código.
 - **asyncapi**: canales/operaciones/mensajes para WebSocket, SSE, MQTT, Kafka, STOMP y otros endpoints de eventos (AsyncAPI 2.6).
 
 ### 7. Adaptador actix-web
@@ -369,7 +369,7 @@ let doc = DocRegistry::collect_doc(ApidocConfig {
 2. Las rutas de datos `GET /apidoc/api.json`, `/apidoc/export`, `/apidoc/mock` requieren `?token=xxx` (y `&appKey=` si se ha elegido una aplicación concreta); token ausente/vencido/incorrecto → 401 y la UI de documentación muestra automáticamente la máscara de contraseña; al introducir la contraseña, el frontend la envía directamente por POST para canjearla por un token
 3. El token es `base64url(payload).base64url(HMAC-SHA256(payload))` con payload `{"exp": <segundos unix>}`; la clave de firma es HMAC-SHA256(`secret_key`, credencial), así que cambiar la contraseña invalida al instante los tokens antiguos. La verificación compara el MAC en tiempo constante y luego comprueba la expiración; los tokens usan solo caracteres seguros para URL
 4. `password` / `secret_key` nunca se serializan; la salida api.json es byte a byte idéntica a la de autenticación desactivada; si una aplicación configura su propio `password`, la contraseña de la aplicación prevalece sobre la global, y una contraseña vacía (global o por aplicación) siempre falla de forma segura
-5. Los inicios de sesión fallidos repetidos se responden con backoff exponencial (sin penalización para los 3 primeros, luego 1s → 2s → … con tope de 60s, reiniciado tras un éxito); las respuestas con credenciales/token llevan `Cache-Control: no-store`
+5. Los inicios de sesión fallidos repetidos se responden con backoff exponencial (sin penalización para los 3 primeros, luego 1s → 2s → … con tope de 10s, reiniciado tras un éxito); las respuestas con credenciales/token llevan `Cache-Control: no-store`
 
 ### 9. Múltiples aplicaciones y versiones (M6b)
 

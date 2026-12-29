@@ -28,14 +28,20 @@ pub fn render(doc: &ApiDoc, version: &str) -> Value {
     let mut names = NameAllocator::new();
     for ep in doc.endpoints.iter().filter(|e| !e.not_debug) {
         if crate::protocol::spec(&ep.protocol).is_none() {
-            eprintln!("apidoc: asyncapi skipped unknown protocol kind `{}`", ep.protocol);
+            eprintln!(
+                "apidoc: asyncapi skipped unknown protocol kind `{}`",
+                ep.protocol
+            );
             continue;
         }
         if !ASYNC_PROTOCOLS.contains(&ep.protocol.as_str()) {
             continue;
         }
         let Some(raw) = channel_name(ep) else {
-            eprintln!("apidoc: asyncapi skipped `{}`: no topic/target/url", ep.title);
+            eprintln!(
+                "apidoc: asyncapi skipped `{}`: no topic/target/url",
+                ep.title
+            );
             continue;
         };
         let name = names.alloc(raw);
@@ -95,10 +101,16 @@ fn direction_op(ep: &DocEndpoint, channel: &str, dir: &str, op_name: &str) -> Op
         })
         .collect();
     let mut op = Map::new();
-    op.insert("operationId".into(), Value::String(operation_id(channel, op_name)));
+    op.insert(
+        "operationId".into(),
+        Value::String(operation_id(channel, op_name)),
+    );
     // AsyncAPI 2.6: 单个用 `message`，多个用 `messages` 数组。
     if messages.len() == 1 {
-        op.insert("message".into(), messages.into_iter().next().expect("len == 1"));
+        op.insert(
+            "message".into(),
+            messages.into_iter().next().expect("len == 1"),
+        );
     } else {
         op.insert("messages".into(), Value::Array(messages));
     }
@@ -106,8 +118,11 @@ fn direction_op(ep: &DocEndpoint, channel: &str, dir: &str, op_name: &str) -> Op
 }
 
 fn synthetic_subscribe(ep: &DocEndpoint, channel: &str) -> Value {
-    let fields: &[DocParam] =
-        if ep.returned.is_empty() { &ep.params } else { &ep.returned };
+    let fields: &[DocParam] = if ep.returned.is_empty() {
+        &ep.params
+    } else {
+        &ep.returned
+    };
     let payload = if fields.is_empty() {
         json!({ "type": "object" })
     } else {
@@ -120,7 +135,11 @@ fn synthetic_subscribe(ep: &DocEndpoint, channel: &str) -> Value {
 }
 
 fn message_payload(ep: &DocEndpoint, dir: &str, event: &DocEvent) -> Value {
-    let fields: &[DocParam] = if dir == "out" { &ep.params } else { &ep.returned };
+    let fields: &[DocParam] = if dir == "out" {
+        &ep.params
+    } else {
+        &ep.returned
+    };
     if fields.is_empty() {
         // 没有字段模型时按事件类型给最小 schema。
         match event.ty {
@@ -157,8 +176,14 @@ mod tests {
 
     #[test]
     fn operation_ids_are_stable_and_legal() {
-        assert_eq!(operation_id("wss://example.com/chat", "publish"), "wss_example_com_chat_publish");
-        assert_eq!(operation_id("sensors/temp", "subscribe"), "sensors_temp_subscribe");
+        assert_eq!(
+            operation_id("wss://example.com/chat", "publish"),
+            "wss_example_com_chat_publish"
+        );
+        assert_eq!(
+            operation_id("sensors/temp", "subscribe"),
+            "sensors_temp_subscribe"
+        );
         assert_eq!(operation_id("///", "publish"), "channel_publish");
     }
 }

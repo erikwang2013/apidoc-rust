@@ -4,9 +4,9 @@
 //! message → 收集 `messages` 条或到 `duration_ms` → `</stream:stream>`。
 //! 凭据只从 `opts` 读取；错误文本中的密码会被替换。
 //!
-//! TLS 由 tokio-xmpp 的 starttls-rust 提供（webpki 根证书，证书校验对
-//! JID 域名），无跳过校验开关。target 只决定 TCP 地址；guard 校验后的 IP
-//! 用于拨号，TLS SNI 仍是 JID 域名。
+//! TLS 由 tokio-xmpp 的 starttls + ring + webpki-roots 提供（webpki 根证书，
+//! 证书校验对 JID 域名），无跳过校验开关。target 只决定 TCP 地址；guard
+//! 校验后的 IP 用于拨号，TLS SNI 仍是 JID 域名。
 
 use super::guard;
 use super::{DebugRequest, DebugResponse, Payload};
@@ -15,8 +15,8 @@ use futures_util::StreamExt;
 use serde_json::json;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
-use tokio_xmpp::parsers::message::Message;
-use tokio_xmpp::{starttls::ServerConfig, AsyncClient as XmppClient, AsyncConfig};
+use tokio_xmpp::parsers::message::{Lang, Message};
+use tokio_xmpp::Client as XmppClient;
 
 const MAX_FRAMES: usize = 1000;
 
@@ -79,14 +79,14 @@ pub async fn execute(
         parse_target(&req.target)?
     };
     let addrs = guard::check_host(cfg, &host, port).await?;
-    let mut client = XmppClient::new_with_config(AsyncConfig {
+    let mut client = XmppClient::new_starttls(
         jid,
-        password: password.clone(),
-        server: ServerConfig::Manual {
-            host: addrs[0].ip().to_string(),
-            port: addrs[0].port(),
+        password.clone(),
+        tokio_xmpp::connect::DnsConfig::Addr {
+            addr: addrs[0].to_string(),
         },
-    });
+        tokio_xmpp::xmlstream::Timeouts::default(),
+    );
 
     let connect_timeout = Duration::from_millis(cfg.timeout_ms.max(1));
     match tokio::time::timeout(connect_timeout, wait_online(&mut client, &password)).await {
@@ -103,7 +103,7 @@ pub async fn execute(
             "groupchat" => Message::groupchat(to),
             _ => Message::chat(to),
         }
-        .with_body("en".to_string(), body);
+        .with_body(Lang::from("en"), body);
         client
             .send_stanza(message.into())
             .await
@@ -138,7 +138,7 @@ pub async fn execute(
         let Some((_lang, text)) = message.get_best_body(vec!["en"]) else {
             continue;
         };
-        total += text.0.len();
+        total += text.len();
         if total > cfg.max_bytes {
             return Err(format!(
                 "xmpp messages exceed max_bytes ({})",
@@ -147,12 +147,11 @@ pub async fn execute(
         }
         messages.push(json!({
             "from": message.from.as_ref().map(|from| from.to_string()).unwrap_or_default(),
-            "body": text.0,
+            "body": text,
         }));
     }
 
     let _ = client.send_end().await;
-    drop(client);
 
     let mut headers = BTreeMap::new();
     headers.insert("x-messages".to_string(), messages.len().to_string());
@@ -169,7 +168,7 @@ pub async fn execute(
     })
 }
 
-async fn wait_online(client: &mut XmppClient<ServerConfig>, password: &str) -> Result<(), String> {
+async fn wait_online(client: &mut XmppClient, password: &str) -> Result<(), String> {
     loop {
         match client.next().await {
             None => return Err("xmpp connection closed before online".into()),

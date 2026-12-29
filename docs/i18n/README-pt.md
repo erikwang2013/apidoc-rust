@@ -68,14 +68,14 @@ Abordagem de implementação do apidoc-rust:
 
 - **Exportação em quatro formatos** (`crates/apidoc/src/export/`): markdown / typescript / swagger (OpenAPI 3.0.0) / AsyncAPI 2.6 (P6); o crate central fornece `export::markdown::render` / `export::typescript::render` / `export::swagger::render` / `export::asyncapi::render`
 - **Rotas de exportação**: os adaptadores adicionam `GET /apidoc/export?format=md|ts|swagger|asyncapi`, formato desconhecido → 400; Content-Type: `text/markdown` / `application/typescript` / `application/json`
-- **markdown**: índice por grupos + tabela de parâmetros + bloco de resposta; **typescript**: gera os tipos `{Name}Params` / `{Name}Result` por namespace de grupo, endpoints sem grupo caem em `defaultGroup` (`default` é palavra reservada de TS); **swagger**: `info.version` prefere `ApidocConfig.version` e recorre à versão do pacote Cargo (atualmente 2.2.1)
+- **markdown**: índice por grupos + tabela de parâmetros + bloco de resposta; **typescript**: gera os tipos `{Name}Params` / `{Name}Result` por namespace de grupo, endpoints sem grupo caem em `defaultGroup` (`default` é palavra reservada de TS); **swagger**: `info.version` prefere `ApidocConfig.version` e recorre à versão do pacote Cargo (atualmente 2.2.2)
 - **Adaptador actix-web** (`crates/apidoc/src/actix.rs`): funcionalidade 1:1 com o adaptador axum — `apidoc_routes(ApidocConfig) -> Scope` monta /apidoc, /apidoc/api.json, /apidoc/mock, /apidoc/export, `cors_layer(CorsConfig)` libera CORS
 - **UI compartilhada**: a UI de documentação (`src/ui.html`) sobe para o crate central, exportada como `pub const UI_HTML`; os dois adaptadores referenciam a mesma cópia (seguro para empacotamento de publicação)
 
 ### Implementado (M6)
 
 - **Autenticação por senha (M6a)**: com `AuthConfig { enable, password, secret_key, expire }` ativado, o cliente chama `POST /apidoc/auth` (corpo JSON `{"password": "...", "appKey": "..."}`) para obter um token; as rotas de dados `/apidoc/api.json`, `/apidoc/export` e `/apidoc/mock` exigem `?token=xxx` — token ausente/expirado/incorreto retorna 401, e a UI da documentação mostra uma máscara de senha. A senha trafega no corpo da requisição (nunca na URL, nos logs ou no histórico do navegador), é comparada no servidor em tempo constante e nunca é transformada em hash no lado do cliente. O token é um token assinado sem estado `base64url(payload).base64url(HMAC-SHA256(payload))` com payload `{"exp": …}`; a chave de assinatura é derivada de `secret_key` e da credencial, de modo que alterar a senha invalida todos os tokens já emitidos. Os tokens usam apenas caracteres seguros para URL e entram direto nos links de compartilhamento
-- **Linhas vermelhas de segurança da autenticação**: `password` / `secret_key` nunca são serializados — a saída do api.json é idêntica byte a byte à versão sem autenticação; com auth desativado, `/apidoc/auth` retorna 404 e as rotas de dados liberam direto; quando um aplicativo define password próprio, a senha do aplicativo tem prioridade sobre a global, e uma senha vazia (global ou do aplicativo) sempre falha de forma fechada tanto na emissão quanto na verificação; `secret_key` cai para uma **chave aleatória por processo** (os tokens morrem ao reiniciar — não existe chave padrão pública), `expire` padrão 86400 segundos; logins repetidamente incorretos recebem backoff exponencial (sem penalidade nas 3 primeiras vezes, depois 1s → 2s → … com teto de 60s, zerado em caso de sucesso); toda resposta de credencial/token leva `Cache-Control: no-store`
+- **Linhas vermelhas de segurança da autenticação**: `password` / `secret_key` nunca são serializados — a saída do api.json é idêntica byte a byte à versão sem autenticação; com auth desativado, `/apidoc/auth` retorna 404 e as rotas de dados liberam direto; quando um aplicativo define password próprio, a senha do aplicativo tem prioridade sobre a global, e uma senha vazia (global ou do aplicativo) sempre falha de forma fechada tanto na emissão quanto na verificação; `secret_key` cai para uma **chave aleatória por processo** (os tokens morrem ao reiniciar — não existe chave padrão pública), `expire` padrão 86400 segundos; logins repetidamente incorretos recebem backoff exponencial (sem penalidade nas 3 primeiras vezes, depois 1s → 2s → … com teto de 10s, zerado em caso de sucesso); toda resposta de credencial/token leva `Cache-Control: no-store`
 - **Múltiplos aplicativos e versões (M6b)**: `ApidocConfig.apps: Vec<AppConfig>` (`key` / `title` / `items` com subversões recursivas / `password`) configura a árvore de aplicativos; `#[apidoc::app("key")]` vincula o endpoint ao key de um aplicativo; endpoints sem key caem no aplicativo padrão; a saída do api.json ganha a árvore `doc.apps`, o seletor de aplicativo/versão aparece no topo da UI, e o token é guardado no localStorage separado por appKey (aplicativos diferentes podem ter senhas independentes)
 
 ### Implementado (v2)
@@ -143,7 +143,7 @@ Exceto `websocket`, os executores de streaming ainda não estão ligados a sess�
 ```
 apidoc-rust/
 ├── Cargo.toml                 # configuração do workspace (resolver 2)
-├── VERSION                    # versão do projeto (v2.2.1)
+├── VERSION                    # versão do projeto (v2.2.2)
 ├── crates/
 │   ├── apidoc/                # núcleo de execução (agnóstico a framework)
 │   │   ├── src/lib.rs         # modelo de dados + agregação DocRegistry + api.json + UI_HTML + UiMode
@@ -304,7 +304,7 @@ GET /apidoc/export?format=asyncapi  # AsyncAPI 2.6 event/streaming spec (applica
 
 - **markdown**: ideal para colar no Wiki do projeto / notas de versão, índice por grupos, cada endpoint com tabela de parâmetros e bloco de resposta;
 - **typescript**: o front pode colar diretamente as definições de tipos; endpoints sem grupo caem no namespace `defaultGroup` (`default` é palavra reservada de TS, não pode ser usado como identificador);
-- **swagger**: `info.version` vem de `ApidocConfig.version` (a versão documentada da API); se não definida, usa a versão do pacote apidoc-rust (atualmente 2.2.1); os parâmetros de caminho vêm do template de URL, de modo que a especificação pode ser importada diretamente no Swagger UI ou em um gerador de código.
+- **swagger**: `info.version` vem de `ApidocConfig.version` (a versão documentada da API); se não definida, usa a versão do pacote apidoc-rust (atualmente 2.2.2); os parâmetros de caminho vêm do template de URL, de modo que a especificação pode ser importada diretamente no Swagger UI ou em um gerador de código.
 - **asyncapi**: canais/operações/mensagens para WebSocket, SSE, MQTT, Kafka, STOMP e outros endpoints de eventos (AsyncAPI 2.6).
 
 ### 7. Adaptador actix-web
@@ -369,7 +369,7 @@ let doc = DocRegistry::collect_doc(ApidocConfig {
 2. As rotas de dados `GET /apidoc/api.json`, `/apidoc/export` e `/apidoc/mock` exigem `?token=xxx` (e `&appKey=` quando um aplicativo específico é selecionado); token ausente/expirado/incorreto retorna 401, a UI da documentação abre automaticamente a máscara de senha e, após digitar a senha, o frontend a envia diretamente por POST para trocar por um token
 3. O token é `base64url(payload).base64url(HMAC-SHA256(payload))` com payload `{"exp": <segundos unix>}`; a chave de assinatura é HMAC-SHA256(`secret_key`, credencial), então alterar a senha invalida imediatamente os tokens antigos. A verificação compara o MAC em tempo constante e depois valida a expiração; os tokens usam apenas caracteres seguros para URL
 4. `password` / `secret_key` nunca são serializados — a saída do api.json é idêntica byte a byte à versão sem autenticação; quando um aplicativo define `password` próprio, a senha do aplicativo tem prioridade sobre a global, e uma senha vazia (global ou do aplicativo) sempre falha de forma fechada
-5. Logins repetidamente incorretos recebem backoff exponencial (sem penalidade nas 3 primeiras vezes, depois 1s → 2s → … com teto de 60s, zerado em caso de sucesso); respostas de credencial/token levam `Cache-Control: no-store`
+5. Logins repetidamente incorretos recebem backoff exponencial (sem penalidade nas 3 primeiras vezes, depois 1s → 2s → … com teto de 10s, zerado em caso de sucesso); respostas de credencial/token levam `Cache-Control: no-store`
 
 ### 9. Múltiplos aplicativos e versões (M6b)
 

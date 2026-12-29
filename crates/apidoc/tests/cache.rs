@@ -156,7 +156,13 @@ fn build_panic_leaves_cache_usable() {
 #[test]
 fn exotic_keys_work() {
     let _g = serial();
-    let keys = ["", "含中文/键", "quote\"back\\slash", "nul\u{0}byte", "emoji-🐾"];
+    let keys = [
+        "",
+        "含中文/键",
+        "quote\"back\\slash",
+        "nul\u{0}byte",
+        "emoji-🐾",
+    ];
 
     for (i, k) in keys.iter().enumerate() {
         let expected = format!("v{i}");

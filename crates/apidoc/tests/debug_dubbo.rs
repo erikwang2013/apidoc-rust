@@ -58,7 +58,9 @@ fn opts() -> Vec<(&'static str, &'static str)> {
 }
 
 /// 读 Dubbo 请求帧并逐字段断言，然后回一个 hessian2 成功响应。
-async fn dubbo_server(expected_args: Vec<Value>) -> (std::net::SocketAddr, tokio::task::JoinHandle<()>) {
+async fn dubbo_server(
+    expected_args: Vec<Value>,
+) -> (std::net::SocketAddr, tokio::task::JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let handle = tokio::spawn(async move {
@@ -154,7 +156,10 @@ fn hessian_roundtrip_and_compact_decode() {
     assert_eq!(hessian::decode(&mut &[0x90u8][..]).unwrap(), json!(0));
     assert_eq!(hessian::decode(&mut &[0x80u8][..]).unwrap(), json!(-16));
     assert_eq!(hessian::decode(&mut &[0xbfu8][..]).unwrap(), json!(47));
-    assert_eq!(hessian::decode(&mut &[0xc0u8, 0x00][..]).unwrap(), json!(-2048));
+    assert_eq!(
+        hessian::decode(&mut &[0xc0u8, 0x00][..]).unwrap(),
+        json!(-2048)
+    );
     assert_eq!(hessian::decode(&mut &[0xe0u8][..]).unwrap(), json!(0));
     assert_eq!(hessian::decode(&mut &[0xd8u8][..]).unwrap(), json!(-8));
     assert_eq!(
@@ -210,7 +215,10 @@ async fn dubbo_object_body_roundtrip() {
     .unwrap();
     let v: Value = serde_json::from_str(&res.body.data).unwrap();
     assert_eq!(v, json!("hello world"));
-    assert_eq!(res.headers.get("x-dubbo-status").map(String::as_str), Some("20"));
+    assert_eq!(
+        res.headers.get("x-dubbo-status").map(String::as_str),
+        Some("20")
+    );
     server.await.unwrap();
 }
 

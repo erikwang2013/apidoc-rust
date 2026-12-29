@@ -234,7 +234,9 @@ async fn validate_metadata_brokers(
         .map_err(|e| format!("kafka metadata read failed: {e}"))?;
     let len = i32::from_be_bytes(len_buf);
     if len < 0 || len as usize > cfg.max_bytes {
-        return Err(format!("kafka metadata response length {len} exceeds max_bytes"));
+        return Err(format!(
+            "kafka metadata response length {len} exceeds max_bytes"
+        ));
     }
     let mut response = vec![0u8; len as usize];
     stream
@@ -303,8 +305,12 @@ fn read_string(bytes: &[u8], pos: &mut usize) -> Result<String, String> {
     if len < 0 {
         return Err("kafka metadata string length is negative".into());
     }
-    let end = pos.checked_add(len as usize).ok_or("kafka metadata length overflow")?;
-    let slice = bytes.get(*pos..end).ok_or("truncated kafka metadata string")?;
+    let end = pos
+        .checked_add(len as usize)
+        .ok_or("kafka metadata length overflow")?;
+    let slice = bytes
+        .get(*pos..end)
+        .ok_or("truncated kafka metadata string")?;
     *pos = end;
     String::from_utf8(slice.to_vec()).map_err(|_| "kafka metadata string is not UTF-8".into())
 }
@@ -314,8 +320,12 @@ fn read_nullable_string(bytes: &[u8], pos: &mut usize) -> Result<Option<String>,
     if len < 0 {
         return Ok(None);
     }
-    let end = pos.checked_add(len as usize).ok_or("kafka metadata length overflow")?;
-    let slice = bytes.get(*pos..end).ok_or("truncated kafka metadata string")?;
+    let end = pos
+        .checked_add(len as usize)
+        .ok_or("kafka metadata length overflow")?;
+    let slice = bytes
+        .get(*pos..end)
+        .ok_or("truncated kafka metadata string")?;
     *pos = end;
     String::from_utf8(slice.to_vec())
         .map(Some)

@@ -11,12 +11,20 @@ use apidoc::*;
 #[apidoc::header(name = "X-Token", desc = "访问令牌")]
 #[apidoc::route_param(name = "user_id", ty = "int", required, desc = "用户ID", mock = "1")]
 #[apidoc::response_status("200", "404")]
-#[apidoc::success(code = "200", example = "{\"code\":0,\"data\":{\"id\":1,\"name\":\"erik\"}}")]
+#[apidoc::success(
+    code = "200",
+    example = "{\"code\":0,\"data\":{\"id\":1,\"name\":\"erik\"}}"
+)]
 #[apidoc::error(code = "404", example = "{\"code\":1,\"msg\":\"user not found\"}")]
 #[apidoc::not_debug]
 #[apidoc::md("### 备注\n调用前需登录")]
 #[apidoc::sort(10)]
-#[apidoc::param(name = "verbose", ty = "bool", desc = "是否返回扩展字段", default = "false")]
+#[apidoc::param(
+    name = "verbose",
+    ty = "bool",
+    desc = "是否返回扩展字段",
+    default = "false"
+)]
 #[apidoc::query(name = "lang", ty = "string", desc = "语言", default = "zh-CN")]
 #[apidoc::returned(
     name = "data",
@@ -80,10 +88,13 @@ fn main() {
     let doc = ApiDoc {
         config: ApidocConfig {
             title: "demo api".to_string(),
-            description: None, auth: None, apps: Vec::new(),
+            description: None,
+            auth: None,
+            apps: Vec::new(),
             ..Default::default()
         },
-        apps: Vec::new(), endpoints,
+        apps: Vec::new(),
+        endpoints,
     };
     println!("{}", serde_json::to_string_pretty(&doc).unwrap());
 }

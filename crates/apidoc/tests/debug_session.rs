@@ -46,7 +46,11 @@ async fn login(app: &Router) -> String {
     v["token"].as_str().unwrap().to_string()
 }
 
-async fn next_json(ws: &mut tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>) -> Value {
+async fn next_json(
+    ws: &mut tokio_tungstenite::WebSocketStream<
+        tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
+    >,
+) -> Value {
     loop {
         let msg = ws.next().await.expect("ws closed").expect("ws error");
         if let Message::Text(t) = msg {
@@ -167,7 +171,9 @@ async fn session_caps_frames_and_closes_target() {
             match v["type"].as_str() {
                 Some("frame") => frames += 1,
                 Some("error") => {
-                    saw_cap = v["error"].as_str().is_some_and(|e| e.contains("max_frames"));
+                    saw_cap = v["error"]
+                        .as_str()
+                        .is_some_and(|e| e.contains("max_frames"));
                 }
                 Some("close") => break,
                 _ => {}

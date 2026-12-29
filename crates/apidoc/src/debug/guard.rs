@@ -27,8 +27,10 @@ pub async fn check(cfg: &DebugConfig, target: &str) -> Result<CheckedTarget, Str
             ))
         }
     }
-    let host = url.host_str().ok_or("target URL requires a host")?.to_string();
-    let port = url.port_or_known_default().ok_or("target URL requires a port")?;
+    let host = normalize_host(url.host_str().ok_or("target URL requires a host")?).to_string();
+    let port = url
+        .port_or_known_default()
+        .ok_or("target URL requires a port")?;
     let addrs = check_host(cfg, &host, port).await?;
     Ok(CheckedTarget { url, host, addrs })
 }
@@ -39,8 +41,11 @@ pub(crate) async fn check_host(
     host: &str,
     port: u16,
 ) -> Result<Vec<SocketAddr>, String> {
+    let host = normalize_host(host);
     if !host_allowed(cfg, host) {
-        return Err(format!("target host `{host}` is not in DebugConfig.allow_hosts"));
+        return Err(format!(
+            "target host `{host}` is not in DebugConfig.allow_hosts"
+        ));
     }
     let addrs: Vec<SocketAddr> = if let Ok(ip) = host.parse::<IpAddr>() {
         vec![SocketAddr::new(ip, port)]
@@ -62,13 +67,24 @@ pub(crate) async fn check_host(
     Ok(addrs)
 }
 
+/// `Url::host_str()` 对 IPv6 字面量返回 `[::1]`；解析/allowlist/DNS 前统一去掉方括号。
+fn normalize_host(host: &str) -> &str {
+    host.strip_prefix('[')
+        .and_then(|h| h.strip_suffix(']'))
+        .unwrap_or(host)
+}
+
 fn host_allowed(cfg: &DebugConfig, host: &str) -> bool {
     if cfg.allow_hosts.is_empty() {
         return true;
     }
-    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    let host = normalize_host(host)
+        .trim_end_matches('.')
+        .to_ascii_lowercase();
     cfg.allow_hosts.iter().any(|entry| {
-        let entry = entry.trim().trim_end_matches('.').to_ascii_lowercase();
+        let entry = normalize_host(entry.trim())
+            .trim_end_matches('.')
+            .to_ascii_lowercase();
         match entry.strip_prefix("*.") {
             Some(suffix) => host == suffix || host.ends_with(&format!(".{suffix}")),
             None => host == entry,
@@ -188,8 +204,21 @@ mod tests {
 
     #[test]
     fn private_ranges_are_denied_by_default() {
-        for ip in ["127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.1.1", "100.64.0.1", "::1", "fc00::1", "fe80::1"] {
-            assert!(check_ip(&cfg(false, &[]), ip.parse().unwrap()).is_err(), "{ip} should be denied");
+        for ip in [
+            "127.0.0.1",
+            "10.1.2.3",
+            "172.16.0.1",
+            "192.168.1.1",
+            "169.254.1.1",
+            "100.64.0.1",
+            "::1",
+            "fc00::1",
+            "fe80::1",
+        ] {
+            assert!(
+                check_ip(&cfg(false, &[]), ip.parse().unwrap()).is_err(),
+                "{ip} should be denied"
+            );
         }
     }
 
@@ -201,15 +230,27 @@ mod tests {
 
     #[test]
     fn cloud_metadata_is_always_blocked() {
-        for ip in ["169.254.169.254", "169.254.170.2", "100.100.100.200", "fd00:ec2::254", "::ffff:169.254.169.254"] {
-            assert!(check_ip(&cfg(true, &[]), ip.parse().unwrap()).is_err(), "{ip} must stay blocked");
+        for ip in [
+            "169.254.169.254",
+            "169.254.170.2",
+            "100.100.100.200",
+            "fd00:ec2::254",
+            "::ffff:169.254.169.254",
+        ] {
+            assert!(
+                check_ip(&cfg(true, &[]), ip.parse().unwrap()).is_err(),
+                "{ip} must stay blocked"
+            );
         }
     }
 
     #[test]
     fn nat64_embedded_addresses_follow_v4_rules() {
         for ip in ["64:ff9b::7f00:1", "64:ff9b::a00:1", "64:ff9b:1::1"] {
-            assert!(check_ip(&cfg(false, &[]), ip.parse().unwrap()).is_err(), "{ip} must be denied");
+            assert!(
+                check_ip(&cfg(false, &[]), ip.parse().unwrap()).is_err(),
+                "{ip} must be denied"
+            );
         }
         assert!(check_ip(&cfg(false, &[]), "64:ff9b::808:808".parse().unwrap()).is_ok());
         assert!(
@@ -220,17 +261,61 @@ mod tests {
 
     #[test]
     fn host_allowlist_supports_exact_and_wildcard() {
-        assert!(host_allowed(&cfg(false, &["api.example.com"]), "api.example.com"));
-        assert!(!host_allowed(&cfg(false, &["api.example.com"]), "evil.example.com"));
-        assert!(host_allowed(&cfg(false, &["*.example.com"]), "api.example.com"));
+        assert!(host_allowed(
+            &cfg(false, &["api.example.com"]),
+            "api.example.com"
+        ));
+        assert!(!host_allowed(
+            &cfg(false, &["api.example.com"]),
+            "evil.example.com"
+        ));
+        assert!(host_allowed(
+            &cfg(false, &["*.example.com"]),
+            "api.example.com"
+        ));
         assert!(host_allowed(&cfg(false, &["*.example.com"]), "example.com"));
-        assert!(!host_allowed(&cfg(false, &["*.example.com"]), "example.com.evil"));
+        assert!(!host_allowed(
+            &cfg(false, &["*.example.com"]),
+            "example.com.evil"
+        ));
     }
 
     #[test]
     fn target_scheme_must_be_http_or_https() {
-        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-        assert!(rt.block_on(check(&cfg(false, &[]), "file:///etc/passwd")).is_err());
-        assert!(rt.block_on(check(&cfg(false, &[]), "ftp://example.com/x")).is_err());
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        assert!(rt
+            .block_on(check(&cfg(false, &[]), "file:///etc/passwd"))
+            .is_err());
+        assert!(rt
+            .block_on(check(&cfg(false, &[]), "ftp://example.com/x"))
+            .is_err());
+    }
+
+    #[test]
+    fn ipv6_literal_targets_are_unbracketed_before_checks() {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        // allow_hosts 写 "::1" 或 "[::1]" 都应命中；host 去括号后才能按 IP 解析并放行。
+        for allow in ["::1", "[::1]"] {
+            let t = rt
+                .block_on(check(&cfg(true, &[allow]), "http://[::1]:8080/x"))
+                .unwrap();
+            assert_eq!(t.host, "::1");
+            assert_eq!(t.addrs[0], "[::1]:8080".parse().unwrap());
+        }
+        let err = rt
+            .block_on(check(&cfg(false, &[]), "http://[::1]:8080/"))
+            .unwrap_err();
+        assert!(err.contains("private/loopback"), "{err}");
+        // IPv4-mapped 元数据地址即使 allow_private_networks=true 也永久拒绝。
+        let err = rt
+            .block_on(check(&cfg(true, &[]), "http://[::ffff:169.254.169.254]/"))
+            .unwrap_err();
+        assert!(err.contains("cloud metadata"), "{err}");
     }
 }

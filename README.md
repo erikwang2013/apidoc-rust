@@ -76,7 +76,7 @@ apidoc-rust 的实现取向：
 ### 已实现（M6）
 
 - **密码鉴权（M6a）**：`AuthConfig { enable, password, secret_key, expire }` 开启后，客户端 `POST /apidoc/auth`（JSON body `{"password": "...", "appKey": "..."}`）换取 token；数据路由 `/apidoc/api.json`、`/apidoc/export`、`/apidoc/mock` 需附带 `?token=xxx`，token 缺失/过期/错误返回 401，文档 UI 弹出密码遮罩。密码走请求体而不是 URL（不进访问日志/浏览器历史），服务端恒定时间比对，前端不做任何摘要。令牌为 `base64url(payload).base64url(HMAC-SHA256(payload))` 的无状态签名令牌（载荷 `{"exp": …}`），签名密钥由 `secret_key` 与凭据派生——改密码即刻作废旧令牌；只用 URL 安全字符，可直接放进分享链接
-- **鉴权安全红线**：`password` / `secret_key` 永不序列化，api.json 输出与未启用鉴权时字节级一致；auth 未启用时 `/apidoc/auth` 返回 404、数据路由直接放行；应用配置独立 password 时应用密码优先于全局密码，空密码一律失败关闭（签发与校验两侧同规则）；`secret_key` 缺省时取**进程内随机密钥**（重启即失效，不存在公开默认密钥），`expire` 缺省 86400 秒；连续登录失败按指数退避拒答（前 3 次不罚，之后 1s→2s→…封顶 60s）；带凭据/token 的响应统一 `Cache-Control: no-store`
+- **鉴权安全红线**：`password` / `secret_key` 永不序列化，api.json 输出与未启用鉴权时字节级一致；auth 未启用时 `/apidoc/auth` 返回 404、数据路由直接放行；应用配置独立 password 时应用密码优先于全局密码，空密码一律失败关闭（签发与校验两侧同规则）；`secret_key` 缺省时取**进程内随机密钥**（重启即失效，不存在公开默认密钥），`expire` 缺省 86400 秒；连续登录失败按指数退避拒答（前 3 次不罚，之后 1s→2s→…封顶 10s）；带凭据/token 的响应统一 `Cache-Control: no-store`
 - **多应用多版本（M6b）**：`ApidocConfig.apps: Vec<AppConfig>`（`key` / `title` / `items` 递归子版本 / `password`）配置应用树，`#[apidoc::app("key")]` 把接口挂到指定应用 key，未挂 key 的接口落默认应用；api.json 输出新增 `doc.apps` 树，UI 顶部出现应用/版本选择器，token 按 appKey 分开存 localStorage（不同应用可有独立密码）
 
 ### 已实现（v2）
@@ -158,7 +158,7 @@ apidoc-rust 的实现取向：
 ```
 apidoc-rust/
 ├── Cargo.toml                 # workspace 配置（resolver 2）
-├── VERSION                    # 项目版本（v2.2.1）
+├── VERSION                    # 项目版本（v2.2.2）
 ├── crates/
 │   ├── apidoc/                # 单一发布包 apidoc-rust（lib 名 apidoc）
 │   │   ├── src/lib.rs         # 数据模型 + DocRegistry 聚合 + api.json + UI_HTML + UiMode
@@ -202,7 +202,7 @@ serde_json = "1"      # 输出 api.json 用
 linkme = "0.3"        # 宏生成的注册代码引用它（必须直接依赖）
 ```
 
-> 需要 Rust 1.82+（`rust-version` 已声明）。
+> 默认特性需要 Rust 1.82+（`rust-version` 已声明）；非默认 feature 受锁定依赖影响门槛更高：`mock`/`axum` 需 Rust 1.85+，`debug-*` 需 Rust 1.88+，`actix` 需 Rust 1.89+。
 > 单个发布包 `apidoc-rust`（lib 名 `apidoc`；`apidoc-macros` 经 re-export 无需单独依赖，但生成的注册代码引用 `linkme`，所以它必须像上面那样直接列出）：
 > 纯核心零 feature；按 Web 框架二选一开 `features = ["axum"]` 或 `features = ["actix"]`（两者功能 1:1）；Mock 引擎由适配器 feature 隐含启用（`mock` 也可单独开启）。默认构建不拉任何框架依赖。
 
@@ -376,7 +376,7 @@ GET /apidoc/export?format=asyncapi  # AsyncAPI 2.6（事件/流式协议，appli
 
 - **markdown**：适合贴进项目 Wiki / 发布说明，按分组输出目录，每个接口带参数表与响应块；
 - **typescript**：前端可直接粘贴为类型定义；未分组接口落入 `defaultGroup` 命名空间（`default` 是 TS 保留字，不能作标识符）；
-- **swagger**：`info.version` 取 `ApidocConfig.version`（被文档化的 API 版本），未配置时回落到 apidoc-rust 包版本（当前 2.2.1）；path 参数以 URL 模板为准，可直接导入 Swagger UI 或代码生成器；
+- **swagger**：`info.version` 取 `ApidocConfig.version`（被文档化的 API 版本），未配置时回落到 apidoc-rust 包版本（当前 2.2.2）；path 参数以 URL 模板为准，可直接导入 Swagger UI 或代码生成器；
 - **asyncapi**：按协议生成 channel/operation/message，覆盖 WebSocket、SSE、MQTT、Kafka、STOMP 等事件端点。
 
 ### 7. actix-web 适配器
@@ -441,7 +441,7 @@ let doc = DocRegistry::collect_doc(ApidocConfig {
 2. 数据路由 `GET /apidoc/api.json`、`/apidoc/export`、`/apidoc/mock` 需附带 `?token=xxx`（选择了具体应用时同时带 `&appKey=`）；token 缺失/过期/错误返回 401，文档 UI 自动弹出密码遮罩，输入密码后直接 POST 换取 token
 3. token 为 `base64url(payload).base64url(HMAC-SHA256(payload))`，载荷是 `{"exp": <unix 秒>}`；签名密钥 = HMAC-SHA256(`secret_key`, 凭据)，所以改密码即刻作废旧令牌。校验恒定时间比对 + 过期检查；令牌只用 URL 安全字符
 4. `password` / `secret_key` 永不序列化，api.json 输出与未启用鉴权时字节级一致；应用配置了独立 `password` 时应用密码优先于全局密码，空密码（全局或应用）一律失败关闭
-5. 连续登录失败按指数退避拒答（前 3 次不罚，之后 1s→2s→…封顶 60s，成功即清零）；带凭据/token 的响应统一 `Cache-Control: no-store`
+5. 连续登录失败按指数退避拒答（前 3 次不罚，之后 1s→2s→…封顶 10s，成功即清零）；带凭据/token 的响应统一 `Cache-Control: no-store`
 
 ### 9. 多应用与多版本（M6b）
 

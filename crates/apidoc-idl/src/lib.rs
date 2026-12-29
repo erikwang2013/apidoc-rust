@@ -42,19 +42,30 @@ pub(crate) fn render_param(kind: &str, p: &Param, include_required: bool) -> Str
 }
 
 /// 生成 Rust 字符串字面量内容；IDL 是不可信输入，必须转义。
-fn rust_str(value: &str) -> String {
-    value
-        .replace('\\', "\\\\")
-        .replace('"', "\\\"")
-        .replace('\n', "\\n")
-        .replace('\r', "\\r")
+pub(crate) fn rust_str(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for c in value.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            c if c.is_control() => out.extend(c.escape_default()),
+            c => out.push(c),
+        }
+    }
+    out
 }
 
 /// 生成合法的 Rust 函数名；非标识符字符折叠为 `_`。
 fn rust_ident(value: &str) -> String {
     let mut out: String = value
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
     if out.is_empty() {
         out.push('_');
@@ -109,7 +120,9 @@ pub(crate) struct FnNames {
 
 impl FnNames {
     pub(crate) fn new() -> Self {
-        FnNames { used: std::collections::HashSet::new() }
+        FnNames {
+            used: std::collections::HashSet::new(),
+        }
     }
 
     pub(crate) fn alloc(&mut self, method: &str) -> String {
@@ -139,7 +152,11 @@ fn snake_case(name: &str) -> String {
         }
     }
     let out = out.trim_matches('_');
-    let out = if out.is_empty() { "generated".to_string() } else { out.to_string() };
+    let out = if out.is_empty() {
+        "generated".to_string()
+    } else {
+        out.to_string()
+    };
     if out.as_bytes()[0].is_ascii_digit() {
         return format!("_{out}");
     }
@@ -216,6 +233,12 @@ mod tests {
         assert_eq!(snake_case("SayHelloStream"), "say_hello_stream");
         assert_eq!(snake_case("type"), "type_");
         assert_eq!(snake_case("2fast"), "_2fast");
+    }
+
+    #[test]
+    fn rust_str_escapes_quotes_and_control_chars() {
+        assert_eq!(rust_str("a\"b\\c\n\t"), "a\\\"b\\\\c\\n\\t");
+        assert_eq!(rust_str("共享"), "共享");
     }
 
     #[test]

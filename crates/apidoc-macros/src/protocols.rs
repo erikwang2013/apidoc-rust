@@ -6,11 +6,51 @@
 
 /// 规范 kind。
 pub const CANONICAL: &[&str] = &[
-    "http", "http2", "http3", "soap", "graphql", "websocket", "sse", "socketio", "webrtc",
-    "grpc", "dubbo", "thrift", "jsonrpc", "xmlrpc", "hessian", "amqp", "mqtt", "stomp",
-    "kafka", "webhook", "tcp", "udp", "coap", "lwm2m", "xmpp", "sip", "rtsp", "rtmp", "hls",
-    "mcp", "a2a", "iso8583", "odata", "raw", "unix", "http-binary", "ws-binary", "stomp-binary",
-    "opcua", "modbus", "dnp3", "iec104", "bacnet", "rtp", "rtcp",
+    "http",
+    "http2",
+    "http3",
+    "soap",
+    "graphql",
+    "websocket",
+    "sse",
+    "socketio",
+    "webrtc",
+    "grpc",
+    "dubbo",
+    "thrift",
+    "jsonrpc",
+    "xmlrpc",
+    "hessian",
+    "amqp",
+    "mqtt",
+    "stomp",
+    "kafka",
+    "webhook",
+    "tcp",
+    "udp",
+    "coap",
+    "lwm2m",
+    "xmpp",
+    "sip",
+    "rtsp",
+    "rtmp",
+    "hls",
+    "mcp",
+    "a2a",
+    "iso8583",
+    "odata",
+    "raw",
+    "unix",
+    "http-binary",
+    "ws-binary",
+    "stomp-binary",
+    "opcua",
+    "modbus",
+    "dnp3",
+    "iec104",
+    "bacnet",
+    "rtp",
+    "rtcp",
 ];
 
 /// 别名 → 规范 kind。比较时输入先转小写。
@@ -76,8 +116,14 @@ mod tests {
     #[test]
     fn no_alias_shadows_a_canonical_kind() {
         for (alias, target) in ALIASES {
-            assert!(CANONICAL.contains(target), "alias `{alias}` → unknown `{target}`");
-            assert!(!CANONICAL.contains(alias), "alias `{alias}` is also canonical");
+            assert!(
+                CANONICAL.contains(target),
+                "alias `{alias}` → unknown `{target}`"
+            );
+            assert!(
+                !CANONICAL.contains(alias),
+                "alias `{alias}` is also canonical"
+            );
         }
     }
 }

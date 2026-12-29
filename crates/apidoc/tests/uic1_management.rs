@@ -44,8 +44,18 @@ fn config() -> ApidocConfig {
             expire: 3600,
         }),
         apps: vec![
-            AppConfig { key: "A".into(), title: "App A".into(), items: Vec::new(), password: None },
-            AppConfig { key: "B".into(), title: "App B".into(), items: Vec::new(), password: None },
+            AppConfig {
+                key: "A".into(),
+                title: "App A".into(),
+                items: Vec::new(),
+                password: None,
+            },
+            AppConfig {
+                key: "B".into(),
+                title: "App B".into(),
+                items: Vec::new(),
+                password: None,
+            },
         ],
         codegen: vec![CodegenTemplate {
             name: "api.ts".into(),
@@ -72,8 +82,13 @@ async fn send(
         .await
         .unwrap();
     let status = response.status();
-    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
-    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
 }
 
 async fn login_global(app: &axum::Router) -> String {
@@ -103,8 +118,14 @@ async fn login_share(app: &axum::Router, share_key: &str, password: &str) -> Str
 }
 
 async fn add_share(app: &axum::Router, token: &str, body: Value) {
-    let (status, response) =
-        send(app, "POST", "/apidoc/ui/v1/addApiShare", &body.to_string(), token).await;
+    let (status, response) = send(
+        app,
+        "POST",
+        "/apidoc/ui/v1/addApiShare",
+        &body.to_string(),
+        token,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK, "{response}");
     assert_eq!(response["data"], true, "{response}");
 }
@@ -130,7 +151,10 @@ async fn phase2_management_end_to_end() {
     assert_eq!(status, StatusCode::OK, "{caps}");
     let features = &caps["data"]["features"];
     assert_eq!(features["share"]["records"], true);
-    assert_eq!(features["share"]["actions"], false, "no declarative actions");
+    assert_eq!(
+        features["share"]["actions"], false,
+        "no declarative actions"
+    );
     assert_eq!(features["share"]["link"], true);
     assert_eq!(features["cache"]["manage"], true);
     assert_eq!(features["cache"]["mode"], "build");
@@ -151,7 +175,11 @@ async fn phase2_management_end_to_end() {
         "",
     )
     .await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED, "owner CRUD requires global auth");
+    assert_eq!(
+        status,
+        StatusCode::UNAUTHORIZED,
+        "owner CRUD requires global auth"
+    );
 
     add_share(
         &app,
@@ -166,7 +194,12 @@ async fn phase2_management_end_to_end() {
     )
     .await;
     // Public link share: no password field at all.
-    add_share(&app, &global, json!({"key":"public","name":"Public","type":"all"})).await;
+    add_share(
+        &app,
+        &global,
+        json!({"key":"public","name":"Public","type":"all"}),
+    )
+    .await;
     add_share(
         &app,
         &global,
@@ -194,7 +227,10 @@ async fn phase2_management_end_to_end() {
     assert_eq!(team["type"], "app");
     assert_eq!(team["appKeys"][0], "A");
     assert!(team["create_at"].is_string());
-    assert!(team["create_time"].is_string(), "schema wants a string: {team}");
+    assert!(
+        team["create_time"].is_string(),
+        "schema wants a string: {team}"
+    );
     for secret in ["secret", "password", "password_hash", "passwordHash"] {
         assert!(team.get(secret).is_none(), "list leaked {secret}");
     }
@@ -210,7 +246,10 @@ async fn phase2_management_end_to_end() {
     assert_eq!(status, StatusCode::OK, "{detail}");
     assert_eq!(detail["data"]["name"], "Team");
     for secret in ["secret", "password", "password_hash", "passwordHash"] {
-        assert!(detail["data"].get(secret).is_none(), "detail leaked {secret}");
+        assert!(
+            detail["data"].get(secret).is_none(),
+            "detail leaked {secret}"
+        );
     }
 
     // Edit keeps the old password when none is supplied.
@@ -263,14 +302,25 @@ async fn phase2_management_end_to_end() {
             "",
         )
         .await;
-        assert_eq!(status, StatusCode::UNAUTHORIZED, "public share login must be rejected: {body}");
+        assert_eq!(
+            status,
+            StatusCode::UNAUTHORIZED,
+            "public share login must be rejected: {body}"
+        );
         assert_eq!(body["code"], 401);
-        assert!(body["data"].get("token").is_none() || body["data"].is_null(), "{body}");
+        assert!(
+            body["data"].get("token").is_none() || body["data"].is_null(),
+            "{body}"
+        );
     }
 
     // ---- config scope ----
     let (status, _) = send(&app, "GET", "/apidoc/ui/v1/config?shareKey=team", "", "").await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED, "password share needs its token");
+    assert_eq!(
+        status,
+        StatusCode::UNAUTHORIZED,
+        "password share needs its token"
+    );
     let (status, _) = send(
         &app,
         "GET",
@@ -279,7 +329,11 @@ async fn phase2_management_end_to_end() {
         &global,
     )
     .await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED, "global token is not a share token");
+    assert_eq!(
+        status,
+        StatusCode::UNAUTHORIZED,
+        "global token is not a share token"
+    );
     let (status, cfg) = send(
         &app,
         "GET",
@@ -300,26 +354,16 @@ async fn phase2_management_end_to_end() {
     assert_eq!(cfg["data"]["cache"]["enable"], true);
     assert_eq!(cfg["data"]["code_template"][0]["template"], "api.ts");
 
-    let (status, cfg) = send(
-        &app,
-        "GET",
-        "/apidoc/ui/v1/config?shareKey=public",
-        "",
-        "",
-    )
-    .await;
+    let (status, cfg) = send(&app, "GET", "/apidoc/ui/v1/config?shareKey=public", "", "").await;
     assert_eq!(status, StatusCode::OK, "public share needs no token: {cfg}");
     assert_eq!(cfg["data"]["apps"].as_array().unwrap().len(), 2);
 
-    let (status, _) = send(
-        &app,
-        "GET",
-        "/apidoc/ui/v1/config",
-        "",
-        &team_token,
-    )
-    .await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED, "share token must not pass the global guard");
+    let (status, _) = send(&app, "GET", "/apidoc/ui/v1/config", "", &team_token).await;
+    assert_eq!(
+        status,
+        StatusCode::UNAUTHORIZED,
+        "share token must not pass the global guard"
+    );
 
     // ---- menus/detail/doc scope ----
     let (status, menus) = send(
@@ -395,7 +439,11 @@ async fn phase2_management_end_to_end() {
         &team_token,
     )
     .await;
-    assert_eq!(status, StatusCode::NOT_FOUND, "share must not read app B detail");
+    assert_eq!(
+        status,
+        StatusCode::NOT_FOUND,
+        "share must not read app B detail"
+    );
 
     let (status, docs) = send(
         &app,
@@ -414,7 +462,10 @@ async fn phase2_management_end_to_end() {
         .map(|item| item["path"].as_str().unwrap())
         .collect();
     assert!(doc_paths.contains(&a_items_id.as_str()));
-    assert!(!doc_paths.contains(&b_items_id.as_str()), "docs leaked across apps");
+    assert!(
+        !doc_paths.contains(&b_items_id.as_str()),
+        "docs leaked across apps"
+    );
     let (status, _) = send(
         &app,
         "GET",
@@ -423,7 +474,11 @@ async fn phase2_management_end_to_end() {
         &team_token,
     )
     .await;
-    assert_eq!(status, StatusCode::NOT_FOUND, "docMenus must reject apps outside the share");
+    assert_eq!(
+        status,
+        StatusCode::NOT_FOUND,
+        "docMenus must reject apps outside the share"
+    );
     let (status, _) = send(
         &app,
         "POST",
@@ -442,7 +497,10 @@ async fn phase2_management_end_to_end() {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{doc}");
-    assert!(doc["data"]["content"].as_str().unwrap().contains("# List A"));
+    assert!(doc["data"]["content"]
+        .as_str()
+        .unwrap()
+        .contains("# List A"));
 
     // Share token cross-use is rejected.
     let (status, _) = send(
@@ -462,7 +520,7 @@ async fn phase2_management_end_to_end() {
         "/apidoc/ui/v1/addApiShare",
         &json!({"key":"one-api","name":"One API","type":"api","appKeys":["A"],
                 "apiKeys":[a_items_id],"password":"api-pw"})
-            .to_string(),
+        .to_string(),
         &global,
     )
     .await;
@@ -492,7 +550,11 @@ async fn phase2_management_end_to_end() {
         &api_token,
     )
     .await;
-    assert_eq!(status, StatusCode::NOT_FOUND, "api share must hide unselected endpoints");
+    assert_eq!(
+        status,
+        StatusCode::NOT_FOUND,
+        "api share must hide unselected endpoints"
+    );
 
     // ---- share tokens are global-only on native debug ----
     let (status, _) = send(
@@ -512,7 +574,11 @@ async fn phase2_management_end_to_end() {
         &team_token,
     )
     .await;
-    assert_eq!(status, StatusCode::NOT_FOUND, "debug must honour share scope");
+    assert_eq!(
+        status,
+        StatusCode::NOT_FOUND,
+        "debug must honour share scope"
+    );
 
     // ---- cache endpoints report build mode ----
     for path in ["/apidoc/ui/v1/cache/clear", "/apidoc/ui/v1/cache/warm"] {
@@ -526,14 +592,7 @@ async fn phase2_management_end_to_end() {
     }
 
     // ---- code template exposure + rendering ----
-    let (status, cfg) = send(
-        &app,
-        "GET",
-        "/apidoc/ui/v1/config?appKey=A",
-        "",
-        &global,
-    )
-    .await;
+    let (status, cfg) = send(&app, "GET", "/apidoc/ui/v1/config?appKey=A", "", &global).await;
     assert_eq!(status, StatusCode::OK, "{cfg}");
     let template = &cfg["data"]["code_template"][0];
     assert_eq!(template["title"], "api.ts");
@@ -545,16 +604,21 @@ async fn phase2_management_end_to_end() {
         &app,
         "POST",
         "/apidoc/ui/v1/renderCodeTemplate",
-        &json!({"appKey":"A","template":{"template":"api.ts"},"selected":[a_items_id]})
-            .to_string(),
+        &json!({"appKey":"A","template":{"template":"api.ts"},"selected":[a_items_id]}).to_string(),
         &global,
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{code}");
     let code = code["data"]["code"].as_str().unwrap();
     assert!(code.contains("List A|GET /a/items"), "{code}");
-    assert!(!code.contains("Create A"), "selected must filter endpoints: {code}");
-    assert!(!code.contains("List B"), "selected must filter apps endpoints: {code}");
+    assert!(
+        !code.contains("Create A"),
+        "selected must filter endpoints: {code}"
+    );
+    assert!(
+        !code.contains("List B"),
+        "selected must filter apps endpoints: {code}"
+    );
 
     let (status, _) = send(
         &app,
@@ -582,7 +646,9 @@ async fn phase2_management_end_to_end() {
     let children = nodes[0]["children"].as_array().unwrap();
     assert_eq!(children.len(), 2);
     assert!(children.iter().any(|c| c["title"] == "List A"));
-    assert!(children.iter().all(|c| c["appKey"].is_null() || c["appKey"] == "A"));
+    assert!(children
+        .iter()
+        .all(|c| c["appKey"].is_null() || c["appKey"] == "A"));
 
     let (status, exported) = send(
         &app,
@@ -631,7 +697,10 @@ async fn phase2_management_end_to_end() {
     .await;
     assert_eq!(status, StatusCode::OK, "{exported}");
     assert_eq!(
-        exported["data"]["apiData"][0]["children"].as_array().unwrap().len(),
+        exported["data"]["apiData"][0]["children"]
+            .as_array()
+            .unwrap()
+            .len(),
         1,
         "api share export keeps only selected endpoints"
     );
@@ -654,7 +723,11 @@ async fn phase2_management_end_to_end() {
         "",
     )
     .await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED, "share record export is owner-only");
+    assert_eq!(
+        status,
+        StatusCode::UNAUTHORIZED,
+        "share record export is owner-only"
+    );
 
     // ---- native AsyncAPI endpoint already materialises the document ----
     let (status, asyncapi) = send(
@@ -689,7 +762,12 @@ async fn phase2_management_end_to_end() {
     .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 
-    add_share(&app, &global, json!({"key":"trash","name":"Trash","type":"all"})).await;
+    add_share(
+        &app,
+        &global,
+        json!({"key":"trash","name":"Trash","type":"all"}),
+    )
+    .await;
     let (status, deleted) = send(
         &app,
         "POST",

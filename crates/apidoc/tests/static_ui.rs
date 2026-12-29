@@ -2,12 +2,15 @@
 //! 两个适配器都只做路由接线，读取/路径收敛在 route_core（同一份实现）。
 
 use apidoc::{ApidocConfig, UiMode};
+#[cfg(any(feature = "axum", feature = "actix"))]
 use std::path::PathBuf;
 
+#[cfg(any(feature = "axum", feature = "actix"))]
 fn fixture() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ui")
 }
 
+#[cfg(any(feature = "axum", feature = "actix"))]
 fn vue_config(path: PathBuf) -> ApidocConfig {
     ApidocConfig {
         title: "t".into(),

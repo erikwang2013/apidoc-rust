@@ -10,7 +10,12 @@ use apidoc::AppConfig;
 const PW: &str = "secret";
 
 fn cfg() -> AuthConfig {
-    AuthConfig { enable: true, password: PW.into(), secret_key: "k".into(), expire: 0 }
+    AuthConfig {
+        enable: true,
+        password: PW.into(),
+        secret_key: "k".into(),
+        expire: 0,
+    }
 }
 
 #[test]
@@ -27,7 +32,10 @@ fn failed_logins_back_off_and_recover() {
         );
     }
     // ② 第 4 次失败触发 1s 退避；退避期内连"密码正确"也不签发（不透露密码对错）
-    assert!(matches!(auth_issue("bad", None, Some(&c), &[]), AuthResult::Error));
+    assert!(matches!(
+        auth_issue("bad", None, Some(&c), &[]),
+        AuthResult::Error
+    ));
     assert!(
         matches!(auth_issue(PW, None, Some(&c), &[]), AuthResult::Error),
         "退避期内即使密码正确也不得签发"
@@ -41,7 +49,10 @@ fn failed_logins_back_off_and_recover() {
     );
 
     // ④ 成功即清零：紧接着的错误密码不把实例重新锁住
-    assert!(matches!(auth_issue("bad", None, Some(&c), &[]), AuthResult::Error));
+    assert!(matches!(
+        auth_issue("bad", None, Some(&c), &[]),
+        AuthResult::Error
+    ));
     assert!(
         matches!(auth_issue(PW, None, Some(&c), &[]), AuthResult::Token(_)),
         "成功后计数清零，应立即恢复"
@@ -50,9 +61,17 @@ fn failed_logins_back_off_and_recover() {
     // ⑤ 未配置密码的失败关闭分支不进退避计数：用它探测不会把实例锁死。
     //    （未知 app key 走的是全局凭据回退，属于真实登录失败，会计数。）
     reset_throttle();
-    let empty = AuthConfig { enable: true, password: String::new(), secret_key: "k".into(), expire: 0 };
+    let empty = AuthConfig {
+        enable: true,
+        password: String::new(),
+        secret_key: "k".into(),
+        expire: 0,
+    };
     for _ in 0..5 {
-        assert!(matches!(auth_issue("x", None, Some(&empty), &[]), AuthResult::Error));
+        assert!(matches!(
+            auth_issue("x", None, Some(&empty), &[]),
+            AuthResult::Error
+        ));
     }
     assert!(
         matches!(auth_issue(PW, None, Some(&c), &[]), AuthResult::Token(_)),
@@ -69,18 +88,30 @@ fn failed_logins_back_off_and_recover() {
         password: Some("apppass".into()),
     }];
     for _ in 0..3 {
-        assert!(matches!(auth_issue("x", None, Some(&c), &apps), AuthResult::Error));
+        assert!(matches!(
+            auth_issue("x", None, Some(&c), &apps),
+            AuthResult::Error
+        ));
     }
-    assert!(matches!(auth_issue("x", Some("api"), Some(&c), &apps), AuthResult::Error));
+    assert!(matches!(
+        auth_issue("x", Some("api"), Some(&c), &apps),
+        AuthResult::Error
+    ));
     // 全局第 4 次失败 → 全局凭据进入 1s 退避
-    assert!(matches!(auth_issue("x", None, Some(&c), &apps), AuthResult::Error));
+    assert!(matches!(
+        auth_issue("x", None, Some(&c), &apps),
+        AuthResult::Error
+    ));
     assert!(
         matches!(auth_issue(PW, None, Some(&c), &apps), AuthResult::Error),
         "全局凭据应已进入退避"
     );
     // 应用凭据只错了 1 次，不受全局退避牵连
     assert!(
-        matches!(auth_issue("apppass", Some("api"), Some(&c), &apps), AuthResult::Token(_)),
+        matches!(
+            auth_issue("apppass", Some("api"), Some(&c), &apps),
+            AuthResult::Token(_)
+        ),
         "应用凭据不应被全局凭据的退避牵连"
     );
     // 而应用登录成功也不得清掉全局的账

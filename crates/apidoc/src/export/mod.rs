@@ -13,7 +13,11 @@ use std::collections::HashSet;
 pub(crate) fn group_endpoints(doc: &ApiDoc) -> Vec<(&str, Vec<&DocEndpoint>)> {
     let mut groups: Vec<(&str, Vec<&DocEndpoint>)> = Vec::new();
     for ep in &doc.endpoints {
-        let g = if ep.group.is_empty() { "未分组" } else { ep.group.as_str() };
+        let g = if ep.group.is_empty() {
+            "未分组"
+        } else {
+            ep.group.as_str()
+        };
         match groups.iter_mut().find(|(name, _)| *name == g) {
             Some((_, list)) => list.push(ep),
             None => groups.push((g, vec![ep])),
@@ -78,7 +82,9 @@ pub(crate) struct NameAllocator {
 
 impl NameAllocator {
     pub(crate) fn new() -> Self {
-        NameAllocator { used: HashSet::new() }
+        NameAllocator {
+            used: HashSet::new(),
+        }
     }
     pub(crate) fn alloc(&mut self, base: String) -> String {
         if self.used.insert(base.clone()) {

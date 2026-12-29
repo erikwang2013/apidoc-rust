@@ -25,7 +25,11 @@ pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugRespo
     let broadcast = opts_bool(req, "broadcast");
     validate_destination(cfg, broadcast, &addrs)?;
     let addr = addrs[0];
-    let operation = req.opts.get("operation").map(String::as_str).unwrap_or("who_is");
+    let operation = req
+        .opts
+        .get("operation")
+        .map(String::as_str)
+        .unwrap_or("who_is");
     let duration = opts_u64(req, "duration_ms")
         .unwrap_or(3_000)
         .clamp(1, cfg.timeout_ms.max(1));
@@ -49,9 +53,7 @@ pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugRespo
             apdu.extend_from_slice(&[0x19, property as u8]);
             apdu
         }
-        ("read_property", true) => {
-            return Err("bacnet broadcast is only valid for who_is".into())
-        }
+        ("read_property", true) => return Err("bacnet broadcast is only valid for who_is".into()),
         (other, _) => {
             return Err(format!(
                 "unsupported bacnet operation `{other}`; use who_is or read_property"
@@ -92,11 +94,16 @@ pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugRespo
         };
         total += n;
         if total > cfg.max_bytes {
-            return Err(format!("bacnet response exceeds max_bytes ({})", cfg.max_bytes));
+            return Err(format!(
+                "bacnet response exceeds max_bytes ({})",
+                cfg.max_bytes
+            ));
         }
         frames += 1;
         let peer = peer.to_string();
-        let Some(apdu) = decode_bvlc(&buf[..n])? else { continue };
+        let Some(apdu) = decode_bvlc(&buf[..n])? else {
+            continue;
+        };
         match operation {
             "who_is" => {
                 if let Some(instance) = parse_i_am(apdu) {
@@ -117,7 +124,9 @@ pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugRespo
 
     let body = if operation == "who_is" {
         if devices.is_empty() {
-            return Err(format!("bacnet who_is timed out after {duration}ms without I-Am"));
+            return Err(format!(
+                "bacnet who_is timed out after {duration}ms without I-Am"
+            ));
         }
         json!({ "devices": devices })
     } else {
@@ -241,7 +250,9 @@ fn parse_read_property_ack(apdu: &[u8]) -> Result<Value, String> {
 
 /// 解析一个应用标签值，返回 (JSON, 消耗字节数)。
 fn parse_app_value(data: &[u8]) -> Result<(Value, usize), String> {
-    let Some(&tag) = data.first() else { return Err("empty bacnet value".into()) };
+    let Some(&tag) = data.first() else {
+        return Err("empty bacnet value".into());
+    };
     let tag_number = tag >> 4;
     if tag_number == 0x0F {
         return Err("bacnet extended tag numbers are not supported".into());
@@ -284,7 +295,11 @@ fn parse_app_value(data: &[u8]) -> Result<(Value, usize), String> {
                 return Err("bacnet REAL must be 4 bytes".into());
             }
             let value = f32::from_bits(unsigned(bytes)?);
-            if value.is_finite() { json!(value) } else { json!(value.to_string()) }
+            if value.is_finite() {
+                json!(value)
+            } else {
+                json!(value.to_string())
+            }
         }
         5 => {
             if bytes.len() != 8 {
@@ -293,7 +308,11 @@ fn parse_app_value(data: &[u8]) -> Result<(Value, usize), String> {
             let mut raw = [0u8; 8];
             raw.copy_from_slice(bytes);
             let value = f64::from_bits(u64::from_be_bytes(raw));
-            if value.is_finite() { json!(value) } else { json!(value.to_string()) }
+            if value.is_finite() {
+                json!(value)
+            } else {
+                json!(value.to_string())
+            }
         }
         6 | 8 => json!({ "encoding": "hex", "data": hex(bytes) }),
         7 => {
@@ -318,7 +337,8 @@ fn parse_target(target: &str) -> Result<(String, u16), String> {
     } else {
         format!("bacnet://{target}")
     };
-    let url = reqwest::Url::parse(&with_scheme).map_err(|e| format!("invalid target `{target}`: {e}"))?;
+    let url =
+        reqwest::Url::parse(&with_scheme).map_err(|e| format!("invalid target `{target}`: {e}"))?;
     match url.scheme() {
         "bacnet" | "bacnet-ip" | "bacnet/ip" | "udp" => {}
         other => return Err(format!("unsupported bacnet target scheme `{other}`")),
@@ -395,7 +415,10 @@ mod tests {
         assert!(validate_destination(&cfg, true, &global).is_err());
         let directed = [SocketAddr::from(([192, 168, 1, 255], 47808))];
         assert!(validate_destination(&cfg, true, &directed).is_err()); // 需 allow_private
-        let private_cfg = DebugConfig { allow_private_networks: true, ..DebugConfig::default() };
+        let private_cfg = DebugConfig {
+            allow_private_networks: true,
+            ..DebugConfig::default()
+        };
         assert!(validate_destination(&private_cfg, true, &directed).is_ok());
         let multicast = [SocketAddr::from(([239, 1, 1, 1], 47808))];
         assert!(validate_destination(&private_cfg, true, &multicast).is_err());

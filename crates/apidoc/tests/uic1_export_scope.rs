@@ -58,8 +58,13 @@ async fn send(app: &axum::Router, path: &str, body: Value, token: &str) -> (Stat
         .await
         .unwrap();
     let status = response.status();
-    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
-    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
 }
 
 fn app_keys(exported: &Value) -> Vec<String> {
@@ -81,7 +86,13 @@ async fn empty_body_export_only_lists_unprotected_apps() {
     assert_eq!(app_keys(&exported), ["B"], "{exported}");
 
     // A named protected app needs that app's token.
-    let (status, _) = send(&app, "/apidoc/ui/v1/exportAllData", json!({"appKey": "A"}), "").await;
+    let (status, _) = send(
+        &app,
+        "/apidoc/ui/v1/exportAllData",
+        json!({"appKey": "A"}),
+        "",
+    )
+    .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     let (status, login) = send(
         &app,
@@ -132,8 +143,18 @@ async fn password_share_key_export_requires_share_token() {
         assert_eq!(added["data"], true);
     }
 
-    let (status, _) = send(&app, "/apidoc/ui/v1/exportAllData", json!({"key": "locked"}), "").await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED, "share password must gate key export");
+    let (status, _) = send(
+        &app,
+        "/apidoc/ui/v1/exportAllData",
+        json!({"key": "locked"}),
+        "",
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::UNAUTHORIZED,
+        "share password must gate key export"
+    );
 
     let (status, login) = send(
         &app,
@@ -155,7 +176,13 @@ async fn password_share_key_export_requires_share_token() {
     assert_eq!(app_keys(&exported), ["A", "B"], "{exported}");
 
     // Public record: the key itself is the capability when no global credential exists.
-    let (status, exported) = send(&app, "/apidoc/ui/v1/exportAllData", json!({"key": "open"}), "").await;
+    let (status, exported) = send(
+        &app,
+        "/apidoc/ui/v1/exportAllData",
+        json!({"key": "open"}),
+        "",
+    )
+    .await;
     assert_eq!(status, StatusCode::OK, "{exported}");
     assert_eq!(app_keys(&exported), ["A", "B"], "{exported}");
 

@@ -93,7 +93,9 @@ impl Spec {
                 for child in children {
                     let id = child
                         .field
-                        .ok_or_else(|| format!("thrift struct field `{}` requires field", child.name))?
+                        .ok_or_else(|| {
+                            format!("thrift struct field `{}` requires field", child.name)
+                        })?
                         .parse::<i16>()
                         .map_err(|_| format!("invalid thrift field id for `{}`", child.name))?;
                     fields.push(FieldSpec {
@@ -160,7 +162,11 @@ pub async fn execute(
         .or_else(|| ep.and_then(|e| e.protocol_opts.get("method").cloned()))
         .ok_or("thrift requires opts.method")?;
     let frame = build_request(req, ep, &method)?;
-    let transport = req.opts.get("transport").map(String::as_str).unwrap_or("tcp");
+    let transport = req
+        .opts
+        .get("transport")
+        .map(String::as_str)
+        .unwrap_or("tcp");
     let response_bytes = match transport {
         "http" => http_roundtrip(cfg, req, &frame).await?,
         "" | "tcp" => tcp_roundtrip(cfg, req, ep, &frame).await?,
@@ -267,14 +273,26 @@ fn parse_response(bytes: &[u8], ep: Option<&DocEndpoint>) -> Result<Option<Value
 
 fn write_value(out: &mut Vec<u8>, spec: &Spec, value: &Value) -> Result<(), String> {
     match spec {
-        Spec::Bool => out.push(if value.as_bool().ok_or("expected bool")? { 1 } else { 0 }),
+        Spec::Bool => out.push(if value.as_bool().ok_or("expected bool")? {
+            1
+        } else {
+            0
+        }),
         Spec::Byte => out.push(value.as_i64().ok_or("expected i8")? as i8 as u8),
-        Spec::I16 => out.extend_from_slice(&(value.as_i64().ok_or("expected i16")? as i16).to_be_bytes()),
-        Spec::I32 => out.extend_from_slice(&(value.as_i64().ok_or("expected i32")? as i32).to_be_bytes()),
-        Spec::I64 => out.extend_from_slice(&value.as_i64().ok_or("expected i64")?.to_be_bytes()),
-        Spec::Double => {
-            out.extend_from_slice(&value.as_f64().ok_or("expected double")?.to_bits().to_be_bytes())
+        Spec::I16 => {
+            out.extend_from_slice(&(value.as_i64().ok_or("expected i16")? as i16).to_be_bytes())
         }
+        Spec::I32 => {
+            out.extend_from_slice(&(value.as_i64().ok_or("expected i32")? as i32).to_be_bytes())
+        }
+        Spec::I64 => out.extend_from_slice(&value.as_i64().ok_or("expected i64")?.to_be_bytes()),
+        Spec::Double => out.extend_from_slice(
+            &value
+                .as_f64()
+                .ok_or("expected double")?
+                .to_bits()
+                .to_be_bytes(),
+        ),
         Spec::String => {
             let text = value.as_str().ok_or("expected string")?;
             out.extend_from_slice(&(text.len() as i32).to_be_bytes());
@@ -329,7 +347,9 @@ fn write_map_key(out: &mut Vec<u8>, spec: &Spec, key: &str) -> Result<(), String
         Spec::Binary => return Err("unsupported thrift map key type".into()),
         Spec::Bool => out.push(if key == "true" { 1 } else { 0 }),
         Spec::Byte | Spec::I16 | Spec::I32 | Spec::I64 => {
-            let n: i64 = key.parse().map_err(|_| format!("invalid numeric map key `{key}`"))?;
+            let n: i64 = key
+                .parse()
+                .map_err(|_| format!("invalid numeric map key `{key}`"))?;
             match spec {
                 Spec::Byte => out.push(n as i8 as u8),
                 Spec::I16 => out.extend_from_slice(&(n as i16).to_be_bytes()),
@@ -355,7 +375,9 @@ fn read_value(input: &mut &[u8], wire: u8, spec: Option<&Spec>) -> Result<Value,
             let bytes = take(input, len)?;
             if matches!(spec, Some(Spec::Binary)) {
                 use base64::Engine as _;
-                Ok(json!(base64::engine::general_purpose::STANDARD.encode(bytes)))
+                Ok(json!(
+                    base64::engine::general_purpose::STANDARD.encode(bytes)
+                ))
             } else {
                 Ok(json!(String::from_utf8_lossy(bytes)))
             }
@@ -439,7 +461,9 @@ async fn tcp_roundtrip(
         .await
         .map_err(|e| format!("thrift tcp write failed: {e}"))?;
 
-    let read_ms = opts_u64(req, "read_ms").unwrap_or(500).clamp(1, cfg.timeout_ms.max(1));
+    let read_ms = opts_u64(req, "read_ms")
+        .unwrap_or(500)
+        .clamp(1, cfg.timeout_ms.max(1));
     let deadline = Instant::now() + Duration::from_millis(read_ms);
     let mut buf = Vec::new();
     loop {

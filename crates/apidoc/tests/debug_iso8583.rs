@@ -143,7 +143,10 @@ async fn tcp_roundtrip_uses_endpoint_params_as_field_schema() {
         stream.read_exact(&mut body).await.unwrap();
         assert_eq!(body, expected, "framed request body");
         // 回包不带长度前缀的解析也要先验证，这里仍按默认 2 字节 framing。
-        stream.write_all(&(response.len() as u16).to_be_bytes()).await.unwrap();
+        stream
+            .write_all(&(response.len() as u16).to_be_bytes())
+            .await
+            .unwrap();
         stream.write_all(&response).await.unwrap();
     });
 

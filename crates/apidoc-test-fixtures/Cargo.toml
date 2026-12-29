@@ -6,7 +6,10 @@ rust-version.workspace = true
 license.workspace = true
 description.workspace = true
 repository.workspace = true
+homepage.workspace = true
+# 仅 workspace 内部测试夹具，不发布到 crates.io
+publish = false
 
 [dependencies]
-apidoc-rust = { path = "../apidoc", version = "2.2.1" }
+apidoc-rust = { path = "../apidoc", version = "2.2.2" }
 linkme = "0.3"

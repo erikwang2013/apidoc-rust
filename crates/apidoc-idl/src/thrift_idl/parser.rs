@@ -59,38 +59,42 @@ pub(super) fn tokenize(source: &str) -> Result<Vec<Token>, String> {
                 }
             }
             b'"' | b'\'' => {
-                let quote = byte;
+                let quote = byte as char;
                 let start_line = line;
                 i += 1;
                 let mut value = String::new();
                 loop {
-                    let Some(&b) = bytes.get(i) else {
+                    let Some(ch) = source[i..].chars().next() else {
                         return Err(format!("line {start_line}: unterminated string"));
                     };
-                    if b == quote {
+                    if ch == quote {
                         i += 1;
                         break;
                     }
-                    if b == b'\n' {
+                    if ch == '\n' {
                         line += 1;
                     }
-                    if b == b'\\' {
+                    if ch == '\\' {
                         i += 1;
-                        let Some(&esc) = bytes.get(i) else {
+                        let Some(esc) = source[i..].chars().next() else {
                             return Err(format!("line {start_line}: unterminated string escape"));
                         };
                         value.push(match esc {
-                            b'n' => '\n',
-                            b'r' => '\r',
-                            b't' => '\t',
-                            other => other as char,
+                            'n' => '\n',
+                            'r' => '\r',
+                            't' => '\t',
+                            other => other,
                         });
+                        i += esc.len_utf8();
                     } else {
-                        value.push(b as char);
+                        value.push(ch);
+                        i += ch.len_utf8();
                     }
-                    i += 1;
                 }
-                out.push(Token { kind: Tok::Str(value), line: start_line });
+                out.push(Token {
+                    kind: Tok::Str(value),
+                    line: start_line,
+                });
             }
             b'-' | b'0'..=b'9' => {
                 let start = i;
@@ -110,7 +114,10 @@ pub(super) fn tokenize(source: &str) -> Result<Vec<Token>, String> {
                         i += 1;
                     }
                 }
-                out.push(Token { kind: Tok::Num(source[start..i].to_string()), line });
+                out.push(Token {
+                    kind: Tok::Num(source[start..i].to_string()),
+                    line,
+                });
             }
             _ if byte.is_ascii_alphabetic() || byte == b'_' => {
                 let start = i;
@@ -119,13 +126,19 @@ pub(super) fn tokenize(source: &str) -> Result<Vec<Token>, String> {
                 {
                     i += 1;
                 }
-                out.push(Token { kind: Tok::Ident(source[start..i].to_string()), line });
+                out.push(Token {
+                    kind: Tok::Ident(source[start..i].to_string()),
+                    line,
+                });
             }
             _ => {
-                let c = byte as char;
+                let c = source[i..].chars().next().unwrap_or('\u{fffd}');
                 if "{}()<>,;:=[]*".contains(c) {
-                    out.push(Token { kind: Tok::Sym(c), line });
-                    i += 1;
+                    out.push(Token {
+                        kind: Tok::Sym(c),
+                        line,
+                    });
+                    i += c.len_utf8();
                 } else {
                     return Err(format!("line {line}: unexpected character `{c}`"));
                 }
@@ -160,7 +173,9 @@ impl Parser {
     }
 
     fn line(&self) -> usize {
-        self.peek().or_else(|| self.tokens.last()).map_or(1, |t| t.line)
+        self.peek()
+            .or_else(|| self.tokens.last())
+            .map_or(1, |t| t.line)
     }
 
     pub(super) fn err(&self, message: impl Into<String>) -> String {
@@ -182,7 +197,10 @@ impl Parser {
 
     pub(super) fn take_ident(&mut self) -> Result<String, String> {
         match self.next() {
-            Some(Token { kind: Tok::Ident(id), .. }) => Ok(id),
+            Some(Token {
+                kind: Tok::Ident(id),
+                ..
+            }) => Ok(id),
             Some(_) => Err(self.err("expected an identifier")),
             None => Err(self.err("unexpected end of file")),
         }
@@ -211,7 +229,9 @@ impl Parser {
 
     pub(super) fn take_str(&mut self) -> Result<String, String> {
         match self.next() {
-            Some(Token { kind: Tok::Str(s), .. }) => Ok(s),
+            Some(Token {
+                kind: Tok::Str(s), ..
+            }) => Ok(s),
             Some(_) => Err(self.err("expected a string literal")),
             None => Err(self.err("unexpected end of file")),
         }
@@ -219,9 +239,11 @@ impl Parser {
 
     fn take_num(&mut self) -> Result<i64, String> {
         match self.next() {
-            Some(Token { kind: Tok::Num(n), .. }) => {
-                n.parse::<i64>().map_err(|_| self.err(format!("invalid integer `{n}`")))
-            }
+            Some(Token {
+                kind: Tok::Num(n), ..
+            }) => n
+                .parse::<i64>()
+                .map_err(|_| self.err(format!("invalid integer `{n}`"))),
             Some(_) => Err(self.err("expected an integer")),
             None => Err(self.err("unexpected end of file")),
         }
@@ -316,7 +338,13 @@ impl Parser {
     }
 
     fn parse_field(&mut self, next_auto: &mut i32) -> Result<Field, String> {
-        let explicit_id = if matches!(self.peek(), Some(Token { kind: Tok::Num(_), .. })) {
+        let explicit_id = if matches!(
+            self.peek(),
+            Some(Token {
+                kind: Tok::Num(_),
+                ..
+            })
+        ) {
             let id = self.take_num()?;
             let id = i32::try_from(id).map_err(|_| self.err("field id out of range"))?;
             self.expect_sym(':')?;
@@ -343,7 +371,12 @@ impl Parser {
                 id
             }
         };
-        Ok(Field { name, id, ty, optional })
+        Ok(Field {
+            name,
+            id,
+            ty,
+            optional,
+        })
     }
 
     fn parse_fields(&mut self, close: char, auto: &mut i32) -> Result<Vec<Field>, String> {
@@ -439,8 +472,11 @@ fn parse_method(p: &mut Parser) -> Result<Method, String> {
         p.parse_fields(')', &mut throws_auto)?;
     }
     p.skip_annotations()?;
-    Ok(Method { name, return_ty, params })
+    Ok(Method {
+        name,
+        return_ty,
+        params,
+    })
 }
 
 // ---------- Generation ----------
-

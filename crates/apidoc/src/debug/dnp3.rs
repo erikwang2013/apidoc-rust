@@ -39,7 +39,11 @@ pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugRespo
     let duration = opts_u64(req, "duration_ms")
         .unwrap_or(3_000)
         .clamp(1, cfg.timeout_ms.max(1));
-    let operation = req.opts.get("operation").map(String::as_str).unwrap_or("integrity");
+    let operation = req
+        .opts
+        .get("operation")
+        .map(String::as_str)
+        .unwrap_or("integrity");
 
     let app_payload = read_request(operation, req)?;
     let mut app = vec![0xC0, 0x01]; // FIR+FIN，Function Code = Read
@@ -61,7 +65,9 @@ pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugRespo
     let deadline = Instant::now() + Duration::from_millis(duration);
     let points = collect_points(cfg, &mut stream, deadline, link_address, master_address).await?;
     if points.is_empty() {
-        return Err(format!("dnp3 timed out after {duration}ms without a data response"));
+        return Err(format!(
+            "dnp3 timed out after {duration}ms without a data response"
+        ));
     }
     let bytes = serde_json::to_vec(&json!({ "points": points }))
         .map_err(|e| format!("encode response: {e}"))?;
@@ -120,16 +126,23 @@ async fn collect_points(
     let mut total_bytes = 0usize;
     let mut frames = 0usize;
     while frames < MAX_FRAMES {
-        let Some(frame) = read_link_frame(stream, deadline).await? else { break };
+        let Some(frame) = read_link_frame(stream, deadline).await? else {
+            break;
+        };
         total_bytes += frame.data.len() + 10;
         if total_bytes > cfg.max_bytes {
-            return Err(format!("dnp3 response exceeds max_bytes ({})", cfg.max_bytes));
+            return Err(format!(
+                "dnp3 response exceeds max_bytes ({})",
+                cfg.max_bytes
+            ));
         }
         // 只接受目标为 master、来源为 outstation 的用户数据帧。
         if frame.ctrl & 0xC0 != 0x40 || frame.dst != master_address || frame.src != link_address {
             continue;
         }
-        let Some((&transport, payload)) = frame.data.split_first() else { continue };
+        let Some((&transport, payload)) = frame.data.split_first() else {
+            continue;
+        };
         if transport & 0x80 != 0 {
             app.clear();
         }
@@ -167,7 +180,8 @@ fn parse_target(target: &str) -> Result<(String, u16), String> {
     } else {
         format!("dnp3://{target}")
     };
-    let url = reqwest::Url::parse(&with_scheme).map_err(|e| format!("invalid target `{target}`: {e}"))?;
+    let url =
+        reqwest::Url::parse(&with_scheme).map_err(|e| format!("invalid target `{target}`: {e}"))?;
     match url.scheme() {
         "dnp3" | "tcp" => {}
         other => return Err(format!("unsupported dnp3 target scheme `{other}`")),
@@ -208,7 +222,13 @@ mod tests {
             endpoint: None,
             timeout_ms: None,
         };
-        assert_eq!(read_request("integrity", &req).unwrap(), vec![0x3C, 0x01, 0x06]);
-        assert_eq!(read_request("class2", &req).unwrap(), vec![0x3C, 0x03, 0x06]);
+        assert_eq!(
+            read_request("integrity", &req).unwrap(),
+            vec![0x3C, 0x01, 0x06]
+        );
+        assert_eq!(
+            read_request("class2", &req).unwrap(),
+            vec![0x3C, 0x03, 0x06]
+        );
     }
 }

@@ -11,7 +11,11 @@ use std::time::{Duration, Instant};
 
 pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugResponse, String> {
     let checked = guard::check(cfg, &req.target).await?;
-    let timeout_ms = req.timeout_ms.unwrap_or(cfg.timeout_ms).min(cfg.timeout_ms).max(1);
+    let timeout_ms = req
+        .timeout_ms
+        .unwrap_or(cfg.timeout_ms)
+        .min(cfg.timeout_ms)
+        .max(1);
     let mut builder = reqwest::Client::builder()
         .timeout(Duration::from_millis(timeout_ms))
         // 不跟随重定向：每一跳都可能是新的未校验地址
@@ -27,7 +31,9 @@ pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugRespo
     if req.kind == "http2" || req.opts.get("version").is_some_and(|v| v == "2") {
         builder = builder.http2_prior_knowledge();
     }
-    let client = builder.build().map_err(|e| format!("failed to build HTTP client: {e}"))?;
+    let client = builder
+        .build()
+        .map_err(|e| format!("failed to build HTTP client: {e}"))?;
 
     let method_text = req.method.as_deref().unwrap_or("GET");
     let method = reqwest::Method::from_bytes(method_text.as_bytes())
@@ -43,13 +49,19 @@ pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugRespo
     if let Some(body) = &req.body {
         let bytes = body.decode()?;
         if bytes.len() > cfg.max_bytes {
-            return Err(format!("request body exceeds max_bytes ({})", cfg.max_bytes));
+            return Err(format!(
+                "request body exceeds max_bytes ({})",
+                cfg.max_bytes
+            ));
         }
         rb = rb.body(bytes);
     }
 
     let started = Instant::now();
-    let mut res = rb.send().await.map_err(|e| format!("request failed: {e}"))?;
+    let mut res = rb
+        .send()
+        .await
+        .map_err(|e| format!("request failed: {e}"))?;
     let status = res.status().as_u16();
     let mut headers = BTreeMap::new();
     for (name, value) in res.headers() {
@@ -65,7 +77,11 @@ pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugRespo
     }
 
     let mut bytes = Vec::new();
-    while let Some(chunk) = res.chunk().await.map_err(|e| format!("failed to read response: {e}"))? {
+    while let Some(chunk) = res
+        .chunk()
+        .await
+        .map_err(|e| format!("failed to read response: {e}"))?
+    {
         if bytes.len() + chunk.len() > cfg.max_bytes {
             return Err(format!("response exceeds max_bytes ({})", cfg.max_bytes));
         }

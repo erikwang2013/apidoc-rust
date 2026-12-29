@@ -40,7 +40,9 @@ pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugRespo
     let observe = opts_bool(req, "observe");
     let duration = duration_ms(cfg, req);
     let messages = if observe {
-        opts_usize(req, "messages").unwrap_or(1).clamp(1, MAX_MESSAGES)
+        opts_usize(req, "messages")
+            .unwrap_or(1)
+            .clamp(1, MAX_MESSAGES)
     } else {
         1
     };
@@ -51,7 +53,10 @@ pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugRespo
         .transpose()?
         .unwrap_or_default();
     if payload.len() > cfg.max_bytes {
-        return Err(format!("request payload exceeds max_bytes ({})", cfg.max_bytes));
+        return Err(format!(
+            "request payload exceeds max_bytes ({})",
+            cfg.max_bytes
+        ));
     }
 
     let request = build_request(
@@ -70,7 +75,10 @@ pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugRespo
     let body = if observe && items.len() > 1 {
         json!({ "notifications": items })
     } else {
-        items.into_iter().next().expect("roundtrip returned at least one packet")
+        items
+            .into_iter()
+            .next()
+            .expect("roundtrip returned at least one packet")
     };
     let bytes = serde_json::to_vec(&body).map_err(|e| format!("encode response: {e}"))?;
     Ok(DebugResponse {
@@ -92,7 +100,8 @@ pub(crate) fn parse_target(target: &str) -> Result<(String, u16), String> {
     } else {
         format!("coap://{target}")
     };
-    let url = reqwest::Url::parse(&with_scheme).map_err(|e| format!("invalid target `{target}`: {e}"))?;
+    let url =
+        reqwest::Url::parse(&with_scheme).map_err(|e| format!("invalid target `{target}`: {e}"))?;
     if url.scheme() != "coap" {
         return Err(format!("unsupported coap target scheme `{}`", url.scheme()));
     }
@@ -124,7 +133,11 @@ pub(crate) fn build_request(
         other => return Err(format!("unsupported coap method `{other}`")),
     });
     packet.set_token(token.to_vec());
-    for segment in path.trim_start_matches('/').split('/').filter(|s| !s.is_empty()) {
+    for segment in path
+        .trim_start_matches('/')
+        .split('/')
+        .filter(|s| !s.is_empty())
+    {
         packet.add_option(CoapOption::UriPath, segment.as_bytes().to_vec());
     }
     for (key, value) in query {
@@ -136,7 +149,10 @@ pub(crate) fn build_request(
     if observe {
         packet.set_observe_value(0);
     }
-    packet.add_option(CoapOption::ContentFormat, encode_uint(content_format as u64));
+    packet.add_option(
+        CoapOption::ContentFormat,
+        encode_uint(content_format as u64),
+    );
     packet.payload = payload.to_vec();
     Ok(packet)
 }
@@ -156,9 +172,14 @@ pub(crate) async fn roundtrip(
         .connect(addr)
         .await
         .map_err(|e| format!("coap connect failed: {e}"))?;
-    let bytes = request.to_bytes().map_err(|e| format!("encode coap request: {e}"))?;
+    let bytes = request
+        .to_bytes()
+        .map_err(|e| format!("encode coap request: {e}"))?;
     if bytes.len() > cfg.max_bytes {
-        return Err(format!("coap request exceeds max_bytes ({})", cfg.max_bytes));
+        return Err(format!(
+            "coap request exceeds max_bytes ({})",
+            cfg.max_bytes
+        ));
     }
     socket
         .send(&bytes)
@@ -181,7 +202,10 @@ pub(crate) async fn roundtrip(
         };
         total += n;
         if total > cfg.max_bytes {
-            return Err(format!("coap response exceeds max_bytes ({})", cfg.max_bytes));
+            return Err(format!(
+                "coap response exceeds max_bytes ({})",
+                cfg.max_bytes
+            ));
         }
         let packet = match Packet::from_bytes(&buf[..n]) {
             Ok(packet) => packet,
@@ -196,7 +220,9 @@ pub(crate) async fn roundtrip(
         out.push(packet);
     }
     if out.is_empty() {
-        return Err(format!("coap request timed out after {duration_ms}ms (no response)"));
+        return Err(format!(
+            "coap request timed out after {duration_ms}ms (no response)"
+        ));
     }
     if request.get_observe_value().is_some() {
         // 从同一源端口发 RST 取消 Observe；丢失由服务端超时兜底。

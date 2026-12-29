@@ -48,7 +48,11 @@ pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugRespo
         .await?
         .first()
         .ok_or("target resolved to no addresses")?;
-    let operation = req.opts.get("operation").map(String::as_str).unwrap_or("read");
+    let operation = req
+        .opts
+        .get("operation")
+        .map(String::as_str)
+        .unwrap_or("read");
     if !matches!(operation, "read" | "browse" | "write") {
         return Err(format!(
             "unsupported opcua operation `{operation}`; use browse, read or write"
@@ -57,7 +61,11 @@ pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugRespo
     if operation == "write" && !req.opts.contains_key("value") {
         return Err("opcua `value` is required for write".into());
     }
-    let node_id = req.opts.get("node_id").map(String::as_str).unwrap_or("i=85");
+    let node_id = req
+        .opts
+        .get("node_id")
+        .map(String::as_str)
+        .unwrap_or("i=85");
     let attribute = opts_u32(req, "attribute").unwrap_or(13); // 13 = Value
 
     let mut client = Client::connect(addr, endpoint, cfg).await?;
@@ -65,7 +73,10 @@ pub async fn execute(cfg: &DebugConfig, req: &DebugRequest) -> Result<DebugRespo
         .create_session(
             req.opts.get("username").map(String::as_str),
             req.opts.get("password").map(String::as_str),
-            req.opts.get("user_token_policy").map(String::as_str).unwrap_or("username"),
+            req.opts
+                .get("user_token_policy")
+                .map(String::as_str)
+                .unwrap_or("username"),
         )
         .await?;
 
@@ -220,7 +231,8 @@ impl Client {
         let start = dec.pos;
         skip_node_id(&mut dec)?; // authenticationToken
         self.auth = dec.data[start..dec.pos].to_vec();
-        self.activate_session(username, password, token_policy).await
+        self.activate_session(username, password, token_policy)
+            .await
     }
 
     async fn activate_session(
@@ -244,7 +256,9 @@ impl Client {
                 put_bytes(out, None);
             }),
             None => {
-                put_extension_object(&mut body, ANONYMOUS_TOKEN, |out| put_string(out, "anonymous"));
+                put_extension_object(&mut body, ANONYMOUS_TOKEN, |out| {
+                    put_string(out, "anonymous")
+                });
             }
         }
         put_bytes(&mut body, None); // userTokenSignature.algorithm
@@ -300,7 +314,9 @@ impl Client {
         check_response_header(&mut dec)?;
         let count = dec.i32()?;
         if count != 1 {
-            return Err(format!("opcua browse returned {count} results (expected 1)"));
+            return Err(format!(
+                "opcua browse returned {count} results (expected 1)"
+            ));
         }
         let status = dec.u32()?;
         if status != 0 {
@@ -410,7 +426,10 @@ fn parse_target(target: &str) -> Result<(String, u16, String), String> {
     let url =
         reqwest::Url::parse(&with_scheme).map_err(|e| format!("invalid target `{target}`: {e}"))?;
     if url.scheme() != "opc.tcp" {
-        return Err(format!("unsupported opcua target scheme `{}`", url.scheme()));
+        return Err(format!(
+            "unsupported opcua target scheme `{}`",
+            url.scheme()
+        ));
     }
     let host = url.host_str().ok_or("target requires a host")?.to_string();
     let port = url.port().unwrap_or(DEFAULT_PORT);

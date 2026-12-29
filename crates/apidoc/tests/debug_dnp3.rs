@@ -102,10 +102,7 @@ async fn source_and_link_address_must_differ() {
 async fn unsupported_operation_is_rejected_before_connecting() {
     let err = execute(
         &cfg(),
-        &req(
-            "dnp3://127.0.0.1:20000".into(),
-            &[("operation", "operate")],
-        ),
+        &req("dnp3://127.0.0.1:20000".into(), &[("operation", "operate")]),
         None,
     )
     .await

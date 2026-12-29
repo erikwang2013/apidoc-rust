@@ -115,13 +115,9 @@ async fn registry_resolves_first_healthy_provider() {
     let (nacos, nacos_task) = nacos_mock(&hosts).await;
     // 小写 %3a：mock 断言出站查询被解码后重新编码为大写 %3A。
     let registry = format!("nacos://{nacos}?service=com.example%3aDemo&group=DEFAULT_GROUP");
-    let res = execute(
-        &cfg(),
-        &req("", opts(&[("registry", &registry)])),
-        None,
-    )
-    .await
-    .unwrap();
+    let res = execute(&cfg(), &req("", opts(&[("registry", &registry)])), None)
+        .await
+        .unwrap();
     assert_eq!(
         serde_json::from_str::<Value>(&res.body.data).unwrap(),
         json!("hi")
@@ -160,15 +156,15 @@ async fn empty_hosts_is_an_error() {
 async fn zookeeper_registry_is_rejected() {
     let err = execute(
         &cfg(),
-        &req(
-            "",
-            opts(&[("registry", "zookeeper://127.0.0.1:2181")]),
-        ),
+        &req("", opts(&[("registry", "zookeeper://127.0.0.1:2181")])),
         None,
     )
     .await
     .unwrap_err();
-    assert!(err.contains("only nacos://") && err.contains("zookeeper"), "{err}");
+    assert!(
+        err.contains("only nacos://") && err.contains("zookeeper"),
+        "{err}"
+    );
 }
 
 #[tokio::test]
@@ -180,10 +176,7 @@ async fn opts_target_wins_over_registry() {
         &cfg(),
         &req(
             "",
-            opts(&[
-                ("target", &provider.to_string()),
-                ("registry", registry),
-            ]),
+            opts(&[("target", &provider.to_string()), ("registry", registry)]),
         ),
         None,
     )

@@ -61,7 +61,9 @@ mod emit;
 mod parser;
 
 use emit::render;
-use parser::{parse_enum, parse_service, parse_struct, skip_until_semicolon, tokenize, Parser, Tok};
+use parser::{
+    parse_enum, parse_service, parse_struct, skip_until_semicolon, tokenize, Parser, Tok,
+};
 
 fn parse(source: &str) -> Result<Ast, String> {
     let tokens = tokenize(source)?;
@@ -74,7 +76,8 @@ fn parse(source: &str) -> Result<Ast, String> {
         match keyword.as_str() {
             "namespace" => {
                 p.next();
-                p.next().ok_or_else(|| p.err("expected a namespace scope"))?;
+                p.next()
+                    .ok_or_else(|| p.err("expected a namespace scope"))?;
                 p.next().ok_or_else(|| p.err("expected a namespace name"))?;
             }
             "include" | "cpp_include" => {

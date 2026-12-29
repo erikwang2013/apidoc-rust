@@ -74,7 +74,11 @@ async fn with_server(
 #[tokio::test]
 async fn reads_holding_registers() {
     let (value, handle) = with_server(
-        &[("operation", "read_holding"), ("address", "0"), ("quantity", "2")],
+        &[
+            ("operation", "read_holding"),
+            ("address", "0"),
+            ("quantity", "2"),
+        ],
         vec![0x03, 0x00, 0x00, 0x00, 0x02],
         vec![0x03, 0x04, 0x00, 0x64, 0x00, 0xC8],
     )
@@ -86,7 +90,11 @@ async fn reads_holding_registers() {
 #[tokio::test]
 async fn reads_coils_as_bits() {
     let (value, handle) = with_server(
-        &[("operation", "read_coils"), ("address", "0"), ("quantity", "2")],
+        &[
+            ("operation", "read_coils"),
+            ("address", "0"),
+            ("quantity", "2"),
+        ],
         vec![0x01, 0x00, 0x00, 0x00, 0x02],
         vec![0x01, 0x01, 0x02],
     )
